@@ -1,26 +1,84 @@
+/* Hallmark · theme: custom · idea: "a hacked circle that repairs itself as you apply, on one black ground" · vibe: "quiet night, precise, something found" · genre: atmospheric · job: sign up
+ * hero: one full-width line cutting through a broken circle · nav: edge-aligned · footer: contacts over the whole circle · imagery: one circle sliced into glitching strips (look "road" in content.ts swaps in the night road) · signature: the circle, broken in the hero, mended step by step in the form, whole at the end · colour: one ground, the palette lives on objects (circle, numerals, one slab, the open question, every "ค้นหา" marked like a find-in-page hit)
+ * axes: dark/grotesk-sans/chromatic-violet · posture: committed, the five colours are the user's · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H4 E4 S4 R4 V5 · weakest: R, the circle appears twice on Home; the second is the same circle, whole */
 @import "tailwindcss";
 
+@theme static {
+  /*
+   * ชุดสีที่ทีมให้มา พื้นทั้งเว็บใช้ midnight สีเดียว สีอื่นอยู่บนสิ่งของ ไม่ใช่พื้นของแต่ละช่วง
+   *   dawn = ของเด่น (วงกลม ปุ่ม ตัวเลข), indigo = เงาและสิ่งที่เลือกอยู่, dusk กับ night = กล่องและช่องกรอก
+   */
+  --color-midnight: #0d0d0d;
+  --color-night: #151326;
+  --color-dusk: #221e40;
+  --color-indigo: #303473;
+  --color-dawn: #8487bf;
+  /* เพิ่มเอง: ตัวหนังสือบนพื้นเข้ม และสีแจ้งข้อผิดพลาด */
+  --color-ink: #eeedf8;
+  --color-soft: #b9bae0;
+  --color-error: #ffb0a6;
+
+  --font-display: var(--font-chakra), "Noto Sans Thai", sans-serif;
+  --font-body: var(--font-anuphan), "Noto Sans Thai", sans-serif;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --text-hero: clamp(2.75rem, 6.9vw, 6rem);
+  --text-h2: clamp(2rem, 1.2rem + 2.8vw, 3.5rem);
+  --text-h3: clamp(1.375rem, 1.1rem + 1vw, 2rem);
+  --text-lead: clamp(1.125rem, 1.05rem + 0.35vw, 1.375rem);
+  --text-sm: 0.9375rem;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-section: clamp(6rem, 13vw, 11rem);
+  --gutter: clamp(20px, 5vw, 72px);
+  --radius: 10px;
+  --nav: 72px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; scroll-padding-top: calc(var(--nav) + var(--space-lg)); background: var(--color-midnight); scrollbar-color: var(--color-dawn) var(--color-midnight); -webkit-tap-highlight-color: transparent; }
+body { overflow-x: clip; margin: 0; color: var(--color-ink); font: 400 1.0625rem/1.7 var(--font-body); -webkit-font-smoothing: antialiased; accent-color: var(--color-dawn); caret-color: var(--color-dawn); }
+::selection { background: var(--color-dawn); color: var(--color-midnight); }
+h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: 600; line-height: 1.3; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
+h2 { font-size: var(--text-h2); }
+h3 { font-size: var(--text-h3); }
+p, ol, ul, dl, dd { margin: 0; padding: 0; text-wrap: pretty; }
+ol, ul { list-style: none; }
+a { color: inherit; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; border-radius: var(--space-2xs); }
+
+.wrap { width: 100%; max-width: calc(1280px + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
+.lead { font-size: var(--text-lead); line-height: 1.65; color: var(--color-soft); max-width: 34em; }
+.lead strong { display: block; font-weight: 500; color: var(--color-ink); }
+.wordmark { display: inline-flex; align-items: center; min-height: 44px; font: 600 1.0625rem/1.4 var(--font-display); text-decoration: none; white-space: nowrap; }
+
+.hero__stage, .close__stage, .side__stage { position: relative; }
+.hacked { color: var(--color-dawn); --ghost: var(--color-indigo); }
+.road, .hacked { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-sm); min-height: 56px; padding: 0 var(--space-xl); border: 0; border-radius: var(--radius); background: var(--color-dawn); color: var(--color-midnight); font: 600 1.125rem/1.3 var(--font-display); text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+.btn:active { transform: scale(0.97); }
+.btn:focus-visible { border-radius: var(--radius); }
+.btn--small { min-height: 44px; padding: 0 var(--space-lg); font-size: 1rem; }
+.btn--quiet { background: transparent; color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-dawn); }
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover { background: var(--color-ink); }
+  .btn--quiet:hover { background: var(--color-indigo); }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition-property: background-color; }
+  .btn:active { transform: none; }
 }

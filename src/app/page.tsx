@@ -1,69 +1,135 @@
-import Image from "next/image";
+import type { CSSProperties } from "react";
+import { ApplyLink } from "@/components/ApplyLink";
+import { Found } from "@/components/Found";
+import { Scene } from "@/components/Scene";
+import { SiteNav } from "@/components/SiteNav";
+import { camp } from "@/content";
+import "./home.css";
+
+const order = (i: number, n: number) => ({ "--i": i, "--n": n }) as CSSProperties;
 
 export default function Home() {
+  const { hero, about } = camp;
+  const words = about.statement.flat().length;
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+    <>
+      <SiteNav />
+      <main id="top">
+        <section className="hero">
+          <div className="wrap hero__text">
+            <h1>
+              {hero.title.map((part, i) => (
+                <span className="rise" key={part} style={order(i, 2)}>
+                  <span><Found>{part}</Found></span>
+                </span>
+              ))}
+            </h1>
+            <div className="hero__foot">
+              <p className="lead">
+                {hero.lead} <strong>{hero.date}</strong>
+              </p>
+              <ApplyLink />
+            </div>
+          </div>
+          <div className="hero__stage"><Scene place="hero" /></div>
+        </section>
+
+        <section className="about" id="about">
+          <div className="wrap about__grid">
+            <h2 className="statement">
+              {about.statement.map((phrase, p) => (
+                <span key={p}>
+                  {phrase.map((word, i) => (
+                    <span key={word} style={order(about.statement.slice(0, p).flat().length + i, words)}><Found>{word}</Found></span>
+                  ))}
+                </span>
+              ))}
+            </h2>
+            <div className="about__text">
+              {about.paragraphs.map((p) => (
+                <p className="lead" key={p}>{p}</p>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="days" aria-labelledby="days-title">
+          <h2 className="wrap days__title" id="days-title"><Found>สามวันของการค้นหา</Found></h2>
+          <ol className="wrap">
+            {camp.days.map((day) => (
+              <li className="day" key={day.iso}>
+                <span className="day__number" aria-hidden="true">{day.number}</span>
+                <div className="day__text">
+                  <h3>{day.title}</h3>
+                  <time dateTime={day.iso}>{day.date}</time>
+                  <p className="lead">{day.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="wrap" id="dates">
+          <div className="slab">
+            <h2>กำหนดการรับสมัคร</h2>
+            <ol className="line">
+              {camp.dates.map((d, i) => (
+                <li key={d.iso} style={order(i, camp.dates.length)}>
+                  <time dateTime={d.iso}>{d.date}</time>
+                  <span>{d.label}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="wrap who" id="who">
+          <h2><Found>เรากำลังค้นหาคนแบบนี้</Found></h2>
+          <ul>
+            {camp.qualifications.map((q) => (
+              <li key={q}>{q}</li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="faq" id="faq">
+          <div className="wrap faq__grid">
+            <h2><Found>คำถามที่ถูกค้นหาบ่อย</Found></h2>
+            <div className="faq__list">
+              {camp.faq.map((f, i) => (
+                <details key={f.q} name="faq" open={i === 0}>
+                  <summary>
+                    {f.q}
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M10 4v12" /></svg>
+                  </summary>
+                  <p>{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <div>
+          <section className="wrap close">
+            <h2><Found>พร้อมเริ่มค้นหาหรือยัง</Found></h2>
+            <p className="lead">สมัครได้ถึง {camp.closing}</p>
+            <ApplyLink />
+          </section>
+          <footer className="wrap foot" id="contact">
+            <h2>ติดต่อทีมค่าย</h2>
+            <dl>
+              {camp.contacts.map((c) => (
+                <div key={c.label}>
+                  <dt>{c.label}</dt>
+                  <dd>{c.href ? <a href={c.href}>{c.value}</a> : c.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p>{camp.draftNote}</p>
+          </footer>
+          <div className="close__stage"><Scene place="close" /></div>
         </div>
       </main>
-    </div>
+    </>
   );
 }

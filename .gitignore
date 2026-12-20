@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# ภาพตรวจงานและ log ของเครื่องมือ
+/.playwright-mcp/
+/.hallmark/
+/.impeccable/
+/.shots/

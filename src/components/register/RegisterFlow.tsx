@@ -1,0 +1,291 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Scene } from "@/components/Scene";
+import { camp } from "@/content";
+import { consents, display, isVisible, privacyDetail, REVIEW_TITLE, steps, validate } from "@/form";
+import { clearDraft, getDraft, serverDraft, setDraft, subscribe } from "./draft";
+import { FieldInput } from "./FieldInput";
+
+const TITLES = [...steps.map((s) => s.title), REVIEW_TITLE];
+const LAST = TITLES.length - 1;
+/** บัญชีตัวอย่าง จนกว่าจะต่อ Google จริง */
+const SAMPLE = "sample@example.com";
+
+const noop = () => () => {};
+const embeddedApp = () => {
+  const ua = navigator.userAgent;
+  return /\bLine\//i.test(ua) ? "LINE" : /Instagram/i.test(ua) ? "Instagram" : /FBAN|FBAV/i.test(ua) ? "Facebook" : "";
+};
+
+export function RegisterFlow() {
+  const draft = useSyncExternalStore(subscribe, getDraft, serverDraft);
+  const app = useSyncExternalStore(noop, embeddedApp, () => "");
+  const { signedIn, step, reached, values, photo, done } = draft;
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [summary, setSummary] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+
+  const view = !signedIn ? "login" : done ? "done" : "form";
+  // ยิ่งกรอกไปไกล ภาพด้านซ้ายยิ่งสมบูรณ์
+  const progress = view === "login" ? 0 : view === "done" ? 1 : (step + 1) / (LAST + 2);
+
+  useEffect(() => {
+    // ปุ่มย้อนกลับของเบราว์เซอร์พาไปขั้นก่อนหน้า ไม่ใช่ออกจากฟอร์ม
+    const back = () => {
+      const n = Number(new URLSearchParams(location.search).get("step") ?? 1) - 1;
+      const d = getDraft();
+      if (location.pathname !== "/register" || !d.signedIn) return;
+      moved.current = true;
+      setErrors({});
+      setSummary("");
+      setDraft({ step: Math.min(Math.max(n, 0), d.reached), done: false });
+    };
+    addEventListener("popstate", back);
+    return () => removeEventListener("popstate", back);
+  }, []);
+
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    scrollTo({ top: 0, behavior: "instant" });
+    heading.current?.focus({ preventScroll: true });
+  }, [view, step]);
+
+  const goTo = (n: number) => {
+    moved.current = true;
+    setErrors({});
+    setSummary("");
+    setDraft({ step: n, reached: Math.max(reached, n), done: false });
+    history.pushState(null, "", `?step=${n + 1}`);
+  };
+
+  const signIn = () => {
+    moved.current = true;
+    setDraft({ signedIn: true });
+  };
+  const signOut = () => {
+    if (Object.values(values).some(Boolean) && !confirm("ออกจากระบบแล้วข้อมูลที่กรอกไว้จะหายไป ออกเลยไหม")) return;
+    moved.current = true;
+    clearDraft();
+    history.replaceState(null, "", "/register");
+  };
+
+  const check = (id: string, next = values, nextPhoto = photo) => {
+    const f = steps[step].fields.find((x) => x.id === id)!;
+    setErrors((e) => ({ ...e, [id]: validate(f, next, nextPhoto?.name) }));
+  };
+  const change = (id: string, value: string) => {
+    const next = { ...values, [id]: value };
+    setDraft({ values: next });
+    if (errors[id]) check(id, next);
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const found: Record<string, string> = {};
+    if (step < LAST) {
+      for (const f of steps[step].fields) {
+        const message = validate(f, values, photo?.name);
+        if (message) found[f.id] = message;
+      }
+    } else {
+      for (const c of consents) if (!c.optional && !draft.consents[c.id]) found[c.id] = "ต้องยินยอมข้อนี้ก่อนส่ง";
+    }
+    const bad = Object.keys(found);
+    setErrors(found);
+    if (bad.length) {
+      setSummary(step < LAST ? `ยังเหลือ ${bad.length} ช่องที่ต้องแก้` : "ติ๊กข้อที่จำเป็นให้ครบก่อนส่ง");
+      const el = document.getElementById(bad[0]);
+      (el?.matches("fieldset") ? el.querySelector<HTMLElement>("input, select") : el)?.focus();
+      return;
+    }
+    if (step < LAST) return goTo(step + 1);
+    // ยังไม่มี backend จึงไม่ส่งข้อมูล แค่แสดงหน้าตาของหน้าถัดไป
+    moved.current = true;
+    setSummary("");
+    setDraft({ done: true });
+  };
+
+  // รูปไม่อยู่ใน storage รีเฟรชแล้วต้องเลือกใหม่
+  const incomplete = steps.findIndex((s) => s.fields.some((f) => validate(f, values, photo?.name)));
+
+  return (
+    <div className={`reg reg--${view}`}>
+      <aside className="side">
+        <div className="side__in">
+          <Link className="wordmark" href="/">{camp.name}</Link>
+          {view === "form" && (
+            <>
+              <p className="side__now">
+                <span>ขั้นที่ {step + 1} จาก {TITLES.length}</span>
+                {step < LAST && <span>ถัดไป {TITLES[step + 1]}</span>}
+              </p>
+              <ol className="steps" aria-label="ขั้นตอนการสมัคร">
+                {TITLES.map((title, i) => (
+                  <li key={title} data-state={i === step ? "now" : i < step ? "past" : "next"}>
+                    <button type="button" disabled={i > reached} aria-current={i === step ? "step" : undefined} onClick={() => i !== step && goTo(i)}>
+                      {title}
+                      {i < step && <svg viewBox="0 0 20 20" role="img" aria-label="กรอกแล้ว"><path d="M4 10.5l4 4 8-9" /></svg>}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <div className="bar" aria-hidden="true"><span style={{ transform: `scaleX(${(step + 1) / TITLES.length})` }} /></div>
+            </>
+          )}
+          <div className="side__stage"><Scene place="side" progress={progress} /></div>
+        </div>
+      </aside>
+
+      <main className="pane">
+        {view === "login" && (
+          <div className="panel">
+            <h1 ref={heading} tabIndex={-1}>เริ่มสมัครเข้าค่าย</h1>
+            <p className="lead">เข้าสู่ระบบก่อน เพื่อให้รู้ว่าใบสมัครเป็นของน้องจริง แล้วกลับมาดูผลด้วยบัญชีเดียวกันได้</p>
+            {app && (
+              <p className="notice" role="status">
+                น้องกำลังเปิดเว็บใน {app} ซึ่ง Google ไม่ให้เข้าสู่ระบบ {app === "LINE" ? (
+                  // LINE อ่านพารามิเตอร์นี้แล้วเปิดเบราว์เซอร์ของเครื่องให้
+                  <a href="?openExternalBrowser=1">เปิดในเบราว์เซอร์</a>
+                ) : (
+                  "กดเมนูของแอปแล้วเลือกเปิดใน Chrome หรือ Safari ก่อน"
+                )}
+              </p>
+            )}
+            <button className="google" type="button" onClick={signIn}>
+              <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
+                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+              </svg>
+              เข้าสู่ระบบด้วย Google
+            </button>
+            <p className="small">เวอร์ชันตัวอย่าง ยังไม่ได้เชื่อมกับ Google กดแล้วจะเข้าด้วยบัญชีสมมติ</p>
+            <div className="prep">
+              <h2>เตรียมไว้ก่อนเริ่ม</h2>
+              <ul>
+                <li>รูปถ่ายหน้าตรง 1 รูป</li>
+                <li>ชื่อและเบอร์โทรผู้ปกครอง</li>
+                <li>เวลาประมาณ 10 นาที</li>
+              </ul>
+            </div>
+          </div>
+        )}
+
+        {view === "form" && (
+          <>
+            <div className="account">
+              <Link href="/">หน้าแรก</Link>
+              <span>{SAMPLE}</span>
+              <button type="button" onClick={signOut}>ออกจากระบบ</button>
+            </div>
+            <form className="panel" key={step} noValidate onSubmit={submit}>
+              <h1 ref={heading} tabIndex={-1}>{TITLES[step]}</h1>
+              {step < LAST ? (
+                <>
+                  <p className="lead">{steps[step].intro}</p>
+                  <div className="fields">
+                    {steps[step].fields.filter((f) => isVisible(f, values)).map((f) => (
+                      <FieldInput
+                        key={f.id}
+                        field={f}
+                        value={values[f.id] ?? ""}
+                        error={errors[f.id] ?? ""}
+                        photo={photo}
+                        onChange={(v) => change(f.id, v)}
+                        onPhoto={(p) => { setDraft({ photo: p }); check(f.id, values, p); }}
+                        onBlur={() => values[f.id] && check(f.id)}
+                      />
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <Review onEdit={goTo} errors={errors} onConsent={(id) => setErrors((e) => ({ ...e, [id]: "" }))} />
+              )}
+              <div className="actions">
+                {step > 0 && <button className="btn btn--quiet" type="button" onClick={() => goTo(step - 1)}>ย้อนกลับ</button>}
+                {step === LAST && incomplete >= 0 ? (
+                  <button className="btn" type="button" onClick={() => goTo(incomplete)}>กลับไปกรอกให้ครบ</button>
+                ) : (
+                  <button className="btn" type="submit">{step < LAST ? "ถัดไป" : "ส่งใบสมัคร"}</button>
+                )}
+              </div>
+              <p className="summary" role="status">{summary}</p>
+              <p className="small">คำตอบเก็บไว้ในแท็บนี้ รีเฟรชแล้วยังอยู่ ยกเว้นรูป แต่ถ้าปิดแท็บจะหายไป</p>
+            </form>
+          </>
+        )}
+
+        {view === "done" && (
+          <div className="panel">
+            <h1 ref={heading} tabIndex={-1}>ตัวอย่างหน้าสมัครเสร็จ</h1>
+            <p className="lead">
+              ข้อมูลยังไม่ได้ถูกส่งไปไหน เมื่อต่อระบบแล้ว น้องจะเห็นเลขที่ใบสมัคร และกลับมาดูผลที่หน้านี้ได้
+            </p>
+            <div className="actions">
+              <button className="btn btn--quiet" type="button" onClick={() => goTo(LAST)}>กลับไปดูใบสมัคร</button>
+              <Link className="btn" href="/">กลับหน้าแรก</Link>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Review({ onEdit, errors, onConsent }: { onEdit: (n: number) => void; errors: Record<string, string>; onConsent: (id: string) => void }) {
+  const { values, photo, consents: given } = useSyncExternalStore(subscribe, getDraft, serverDraft);
+  return (
+    <>
+      <p className="lead">ดูให้แน่ใจว่าถูกต้อง แก้ได้ทุกส่วน</p>
+      {steps.map((s, i) => (
+        <section className="review" key={s.title}>
+          <header>
+            <h2>{s.title}</h2>
+            <button type="button" onClick={() => onEdit(i)} aria-label={`แก้ไข${s.title}`}>แก้ไข</button>
+          </header>
+          <dl>
+            {s.fields.filter((f) => isVisible(f, values)).map((f) => {
+              const missing = validate(f, values, photo?.name);
+              return (
+                <div key={f.id}>
+                  <dt>{f.label}</dt>
+                  <dd className={missing ? "error" : undefined}>
+                    {missing || (f.type === "photo" ? photo?.name : display(f, values[f.id])) || "ไม่ได้ระบุ"}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </section>
+      ))}
+      <section className="consents">
+        <h2>ความยินยอม</h2>
+        {consents.map((c) => (
+          <div key={c.id}>
+            <label className="check">
+              <input
+                type="checkbox"
+                id={c.id}
+                checked={!!given[c.id]}
+                aria-invalid={!!errors[c.id]}
+                aria-describedby={errors[c.id] ? `${c.id}-note` : undefined}
+                onChange={(e) => { setDraft({ consents: { ...given, [c.id]: e.target.checked } }); onConsent(c.id); }}
+              />
+              <span>{c.text}{c.optional && <span className="optional"> (ไม่บังคับ)</span>}</span>
+            </label>
+            {errors[c.id] && <p className="error" id={`${c.id}-note`}>{errors[c.id]}</p>}
+          </div>
+        ))}
+        <details className="privacy">
+          <summary>เราใช้ข้อมูลของน้องอย่างไร</summary>
+          <ul>{privacyDetail.map((p) => <li key={p}>{p}</li>)}</ul>
+        </details>
+      </section>
+    </>
+  );
+}

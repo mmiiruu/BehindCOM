@@ -1,0 +1,138 @@
+/* Hallmark · theme: custom · idea: "a hacked circle that repairs itself as you apply, on one black ground" · genre: atmospheric · job: sign up · nav: none, a task page · footer: none · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: S, form fields are standard on purpose; the circle carries progress */
+.reg { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); min-height: 100svh; }
+
+/* ด้านซ้ายพื้นเดียวตลอด วงกลมเป็นตัวบอกว่ามาไกลแค่ไหน */
+.side { background: var(--color-dusk); }
+.side__in { position: sticky; top: 0; z-index: 1; display: flex; flex-direction: column; height: 100svh; padding: var(--space-lg) var(--space-xl) var(--space-xl) var(--gutter); }
+.side .wordmark { align-self: flex-start; }
+.side__stage { flex: 1; min-height: 0; margin: var(--space-md) calc(-1 * var(--space-xl)) calc(-1 * var(--space-xl)) calc(-1 * var(--gutter)); }
+.reg--form .steps { margin-top: var(--space-xl); }
+.side__now, .bar { display: none; }
+.steps button { display: flex; align-items: center; gap: var(--space-sm); width: 100%; min-height: 44px; padding: var(--space-2xs) 0; border: 0; background: none; color: var(--color-soft); text-align: start; cursor: pointer; transition: color 160ms ease; }
+.steps button:disabled { cursor: default; }
+.steps [data-state="now"] button { color: var(--color-ink); font: 600 1.25rem/1.5 var(--font-display); }
+.steps [data-state="past"] button { color: var(--color-ink); }
+.steps svg { width: 18px; height: 18px; fill: none; stroke: var(--color-dawn); stroke-width: 2; }
+
+/* เนื้อหาด้านขวา */
+.pane { position: relative; z-index: 1; display: flex; flex-direction: column; padding: var(--space-lg) var(--gutter) var(--space-3xl) var(--space-2xl); }
+.panel { width: 100%; max-width: 680px; margin-block: auto; }
+.reg--form .panel { margin-block: var(--space-xl) 0; }
+.panel h1 { font-size: var(--text-h2); outline: none; }
+.panel > .lead { margin-top: var(--space-sm); }
+.small { margin-top: var(--space-sm); font-size: var(--text-sm); color: var(--color-soft); }
+.account { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-md); font-size: var(--text-sm); color: var(--color-soft); }
+.account a { display: none; }
+.account span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account button, .review button { flex: none; min-height: 44px; padding: 0 var(--space-2xs); border: 0; background: none; color: var(--color-ink); font-size: var(--text-sm); text-decoration: underline; text-underline-offset: 0.3em; cursor: pointer; }
+
+.google { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-sm); min-height: 56px; margin-top: var(--space-xl); padding: 0 var(--space-lg); border: 0; border-radius: var(--radius); background: var(--color-ink); color: var(--color-midnight); font-weight: 500; font-size: 1.125rem; cursor: pointer; transition: transform 160ms var(--ease-out); }
+.google:active { transform: scale(0.97); }
+.notice { margin-top: var(--space-lg); padding: var(--space-md); border-radius: var(--radius); background: var(--color-indigo); }
+.notice a { display: flex; align-items: center; min-height: 44px; font-weight: 500; text-decoration: underline; }
+.prep { margin-top: var(--space-2xl); }
+.prep h2 { font-size: 1.25rem; }
+.prep ul { margin-top: var(--space-xs); color: var(--color-soft); }
+
+/* ช่องกรอก */
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg) var(--space-lg); margin-top: var(--space-xl); }
+.field-row { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 0; border: 0; }
+.field-row--half { grid-column: span 1; }
+.field-row > label, .field-row > legend { display: block; margin-bottom: var(--space-xs); padding: 0; font-weight: 500; }
+.optional { font-weight: 400; color: var(--color-soft); }
+.field-row input:not([type="radio"], [type="file"]), .field-row textarea, .field-row select { display: block; width: 100%; min-height: 52px; padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-dawn); border-radius: var(--radius); background: var(--color-night); outline: 2px solid transparent; outline-offset: -2px; transition: background-color 160ms ease; }
+.field-row textarea { resize: vertical; min-height: 140px; }
+.field-row select { appearance: none; padding-inline-end: var(--space-xl); }
+.select { position: relative; display: block; min-width: 0; }
+.select::after { content: ""; position: absolute; top: calc(50% - 6px); right: var(--space-md); width: 8px; height: 8px; border: solid var(--color-soft); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
+.field-row :is(input, textarea, select):focus-visible { outline-color: var(--color-ink); border-radius: var(--radius); }
+.field-row :is(input, textarea, select)[aria-invalid="true"] { border-color: var(--color-error); }
+.birthdate { display: grid; grid-template-columns: 2fr 3fr 3fr; gap: var(--space-sm); }
+.note { display: flex; justify-content: space-between; gap: var(--space-md); min-height: 1.7em; margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-soft); }
+.count { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.error { color: var(--color-error); }
+
+.choices { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.choices label { position: relative; cursor: pointer; }
+.choices input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choices span { display: grid; place-items: center; min-width: 64px; min-height: 52px; padding: 0 var(--space-lg); border: 1px solid var(--color-dawn); border-radius: var(--radius); background: var(--color-night); transition: background-color 160ms ease, color 160ms ease, transform 160ms var(--ease-out); }
+.choices input:checked + span { background: var(--color-dawn); color: var(--color-midnight); font-weight: 500; }
+.choices input:focus-visible + span { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.choices[data-invalid="true"] span { border-color: var(--color-error); }
+.choices label:active span { transform: scale(0.97); }
+
+.photo { display: flex; align-items: center; gap: var(--space-lg); min-height: 136px; padding: var(--space-md) var(--space-lg); border: 1px dashed var(--color-dawn); border-radius: var(--radius); background: var(--color-night); transition: background-color 160ms ease; }
+.photo[data-over="true"] { background: var(--color-indigo); }
+.photo img { width: 96px; height: 120px; object-fit: cover; border-radius: var(--space-2xs); }
+.photo p { overflow-wrap: anywhere; }
+.photo__pick { position: relative; margin-top: var(--space-sm); }
+.photo__pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.photo__pick:has(:focus-visible) { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+
+.actions { display: flex; justify-content: space-between; gap: var(--space-md); margin-top: var(--space-xl); }
+.actions > :last-child { margin-inline-start: auto; }
+.reg--done .actions { justify-content: flex-start; flex-wrap: wrap; }
+.reg--done .actions > :last-child { margin: 0; }
+.summary { min-height: 1.7em; margin-top: var(--space-sm); color: var(--color-error); text-align: end; }
+
+/* ตรวจทาน */
+.review { margin-top: var(--space-xl); }
+.review header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-indigo); }
+.review h2, .consents h2 { font-size: 1.25rem; }
+.review dl > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-md); padding-top: var(--space-sm); }
+.review dt { color: var(--color-soft); }
+.review dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.consents { margin-top: var(--space-2xl); padding: var(--space-lg); border-radius: var(--radius); background: var(--color-dusk); }
+.check { display: flex; gap: var(--space-sm); padding-block: var(--space-sm); cursor: pointer; }
+.check input { appearance: none; flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; border: 1px solid var(--color-dawn); border-radius: var(--space-2xs); background: var(--color-night); cursor: pointer; }
+.check input:checked { background: var(--color-dawn); }
+.check input:checked::before { content: ""; width: 8px; height: 14px; margin-top: -4px; border: solid var(--color-midnight); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.check input[aria-invalid="true"] { border-color: var(--color-error); }
+.consents .error { padding-inline-start: var(--space-xl); font-size: var(--text-sm); }
+.privacy { margin-top: var(--space-sm); color: var(--color-soft); }
+.privacy summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-ink); text-decoration: underline; text-underline-offset: 0.3em; cursor: pointer; }
+.privacy li { margin-top: var(--space-xs); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: step 240ms var(--ease-out); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .google:active, .choices label:active span { transform: none; }
+  .bar span { transition: none; }
+}
+@keyframes step { from { opacity: 0; transform: translateY(10px); } }
+
+@media (hover: hover) and (pointer: fine) {
+  .steps button:not(:disabled):hover { color: var(--color-ink); }
+  .choices label:hover input:not(:checked) + span { background-color: var(--color-indigo); }
+  .field-row :is(input, textarea, select):hover { background-color: var(--color-dusk); }
+}
+
+@media (max-width: 56rem) {
+  .reg { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .side__in { position: static; height: auto; padding: var(--space-md) var(--gutter); }
+  .side__stage { flex: none; height: 26svh; margin: 0 calc(-1 * var(--gutter)) calc(-1 * var(--space-md)); }
+  .reg--form .side { position: sticky; top: 0; z-index: 5; }
+  .reg--form .side__in { padding-bottom: var(--space-sm); }
+  .reg--form .side__stage, .reg--form .wordmark, .steps { display: none; }
+  .side__now { display: flex; justify-content: space-between; gap: var(--space-md); font-size: var(--text-sm); color: var(--color-soft); }
+  .side__now span:first-child { font-weight: 500; color: var(--color-ink); white-space: nowrap; }
+  .side__now span + span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .account a { display: inline-flex; flex: none; align-items: center; min-height: 44px; margin-inline-end: auto; color: var(--color-ink); text-decoration: underline; text-underline-offset: 0.3em; }
+  /* แถบขั้นตอนเกาะขอบบน ช่องที่ได้โฟกัสต้องไม่โดนบัง รวมป้ายชื่อด้วย */
+  html:has(.reg--form) { scroll-padding-block: 9rem 2rem; }
+  .bar { display: block; height: 3px; margin-top: var(--space-xs); border-radius: 2px; background: var(--color-night); overflow: clip; }
+  .bar span { display: block; height: 100%; background: var(--color-dawn); transform-origin: 0 0; transition: transform 280ms var(--ease-out); }
+  .pane { padding: var(--space-md) var(--gutter) var(--space-2xl); }
+  .panel { margin-block: var(--space-md) 0; }
+  .reg--form .panel { margin-block: var(--space-md) 0; }
+}
+@media (max-width: 36rem) {
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .field-row--half { grid-column: 1 / -1; }
+  .google { width: 100%; }
+  .choices span { min-width: 56px; padding-inline: var(--space-md); }
+  .actions .btn { padding-inline: var(--space-lg); }
+  .review dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
