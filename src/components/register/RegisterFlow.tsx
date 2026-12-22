@@ -10,8 +10,22 @@ import { FieldInput } from "./FieldInput";
 
 const TITLES = [...steps.map((s) => s.title), REVIEW_TITLE];
 const LAST = TITLES.length - 1;
-/** บัญชีตัวอย่าง จนกว่าจะต่อ Google จริง */
+/** บัญชีตัวอย่าง ใช้เมื่อเว็บยังไม่ได้ตั้งค่า Google */
 const SAMPLE = "sample@example.com";
+
+type Auth = { mode: "google" | "sample"; user: { email: string; name: string } | null };
+let auth: Promise<Auth> | undefined;
+/** ถามเซิร์ฟเวอร์ครั้งเดียวต่อการโหลดหน้า ถ้าถามไม่ได้ให้ถือว่ายังไม่ได้ล็อกอิน */
+const loadAuth = () =>
+  (auth ??= fetch("/api/auth/me", { cache: "no-store" })
+    .then((r) => (r.ok ? (r.json() as Promise<Auth>) : Promise.reject()))
+    .catch(() => ({ mode: "google", user: null }) as Auth));
+
+const NOTES: Record<string, string> = {
+  cancelled: "ยกเลิกการเข้าสู่ระบบแล้ว กดปุ่มอีกครั้งเมื่อพร้อม",
+  failed: "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง ถ้ายังไม่ได้ ลองเปิดใน Chrome หรือ Safari",
+  unavailable: "ตอนนี้ยังเข้าสู่ระบบด้วย Google ไม่ได้ ลองใหม่ภายหลัง",
+};
 
 const noop = () => () => {};
 const embeddedApp = () => {
@@ -25,8 +39,44 @@ export function RegisterFlow() {
   const { signedIn, step, reached, values, photo, done } = draft;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState("");
+  const [mode, setMode] = useState<Auth["mode"]>();
+  const [leaving, setLeaving] = useState(false);
+  const [note, setNote] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
+
+  useEffect(() => {
+    // ผลจากหน้า Google ส่งกลับมาทาง ?login= อ่านแล้วลบออกจากที่อยู่
+    const params = new URLSearchParams(location.search);
+    const result = params.get("login");
+    if (result) {
+      params.delete("login");
+      history.replaceState(null, "", `/register${params.size ? `?${params}` : ""}`);
+    }
+    let live = true;
+    loadAuth().then(({ mode, user }) => {
+      if (!live) return;
+      setMode(mode);
+      if (mode === "sample") return;
+      const d = getDraft();
+      if (user) {
+        moved.current = !d.signedIn;
+        // เปลี่ยนบัญชี ไม่เอาคำตอบของบัญชีเดิมมาให้เห็น
+        if (d.email && d.email !== user.email) clearDraft();
+        setDraft({ signedIn: true, email: user.email });
+      } else {
+        if (d.signedIn) setDraft({ signedIn: false });
+        if (result && NOTES[result]) setNote(NOTES[result]);
+      }
+    });
+    // กดย้อนกลับจากหน้า Google แล้วเบราว์เซอร์คืนหน้าเดิมมา ปุ่มต้องกดได้อีก
+    const shown = (e: PageTransitionEvent) => e.persisted && setLeaving(false);
+    addEventListener("pageshow", shown);
+    return () => {
+      live = false;
+      removeEventListener("pageshow", shown);
+    };
+  }, []);
 
   const view = !signedIn ? "login" : done ? "done" : "form";
   // ยิ่งกรอกไปไกล ภาพด้านซ้ายยิ่งสมบูรณ์
@@ -62,12 +112,22 @@ export function RegisterFlow() {
     history.pushState(null, "", `?step=${n + 1}`);
   };
 
-  const signIn = () => {
-    moved.current = true;
-    setDraft({ signedIn: true });
+  const signIn = async () => {
+    setNote("");
+    const { mode } = await loadAuth();
+    if (mode === "sample") {
+      moved.current = true;
+      setDraft({ signedIn: true, email: SAMPLE });
+      return;
+    }
+    setLeaving(true);
+    // เป็น route ของเซิร์ฟเวอร์ ไม่ใช่หน้าเว็บ จึงต้องโหลดใหม่ทั้งหน้า router.push ใช้ไม่ได้
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    location.assign("/api/auth/google");
   };
-  const signOut = () => {
+  const signOut = async () => {
     if (Object.values(values).some(Boolean) && !confirm("ออกจากระบบแล้วข้อมูลที่กรอกไว้จะหายไป ออกเลยไหม")) return;
+    if (mode === "google") await fetch("/api/auth/signout", { method: "POST" }).catch(() => {});
     moved.current = true;
     clearDraft();
     history.replaceState(null, "", "/register");
@@ -155,16 +215,21 @@ export function RegisterFlow() {
                 )}
               </p>
             )}
-            <button className="google" type="button" onClick={signIn}>
+            {note && <p className="notice" role="alert">{note}</p>}
+            <button className="google" type="button" onClick={signIn} disabled={leaving} aria-busy={leaving}>
               <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
                 <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
                 <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
                 <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
                 <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
               </svg>
-              เข้าสู่ระบบด้วย Google
+              {leaving ? "กำลังไปหน้า Google" : "เข้าสู่ระบบด้วย Google"}
             </button>
-            <p className="small">เวอร์ชันตัวอย่าง ยังไม่ได้เชื่อมกับ Google กดแล้วจะเข้าด้วยบัญชีสมมติ</p>
+            <p className="small">
+              {mode === "sample"
+                ? "เวอร์ชันตัวอย่าง ยังไม่ได้เชื่อมกับ Google กดแล้วจะเข้าด้วยบัญชีสมมติ"
+                : "เราได้แค่ชื่อกับอีเมลของบัญชีนี้ ไม่เห็นรหัสผ่านและไม่เข้าถึงอย่างอื่นในบัญชี"}
+            </p>
             <div className="prep">
               <h2>เตรียมไว้ก่อนเริ่ม</h2>
               <ul>
@@ -180,7 +245,7 @@ export function RegisterFlow() {
           <>
             <div className="account">
               <Link href="/">หน้าแรก</Link>
-              <span>{SAMPLE}</span>
+              <span>{draft.email || SAMPLE}</span>
               <button type="button" onClick={signOut}>ออกจากระบบ</button>
             </div>
             <form className="panel" key={step} noValidate onSubmit={submit}>

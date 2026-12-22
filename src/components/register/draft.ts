@@ -3,12 +3,14 @@ import type { Values } from "@/form";
 /*
  * ร่างใบสมัคร อยู่ใน sessionStorage ของแท็บนี้เท่านั้น
  * รีเฟรชแล้วยังอยู่ ปิดแท็บแล้วหาย เพราะมีข้อมูลสุขภาพและน้องอาจใช้เครื่องโรงเรียน
- * ตอนต่อ Supabase ให้เปลี่ยนที่ไฟล์นี้
+ * ตอนต่อระบบเก็บใบสมัคร ให้เปลี่ยนที่ไฟล์นี้
  */
 
 export type Photo = { name: string; url: string };
 export type Draft = {
   signedIn: boolean;
+  /** อีเมลของบัญชีที่ล็อกอิน */
+  email: string;
   step: number;
   /** ไปได้ไกลสุดถึงขั้นไหน */
   reached: number;
@@ -19,7 +21,7 @@ export type Draft = {
 };
 
 const KEY = "camp-draft";
-const EMPTY: Draft = { signedIn: false, step: 0, reached: 0, values: {}, consents: {}, done: false };
+const EMPTY: Draft = { signedIn: false, email: "", step: 0, reached: 0, values: {}, consents: {}, done: false };
 
 let state = EMPTY;
 let loaded = false;

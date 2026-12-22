@@ -45,3 +45,6 @@ next-env.d.ts
 /.hallmark/
 /.impeccable/
 /.shots/
+
+# ตัวอย่างค่าที่ต้องตั้ง (ไม่มีค่าจริง)
+!.env.example

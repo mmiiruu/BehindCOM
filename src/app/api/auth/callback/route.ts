@@ -1,0 +1,21 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { configured, finishLogin, OAUTH_COOKIE, origin, sessionCookie } from "@/lib/auth";
+
+export async function GET(req: NextRequest) {
+  const back = (result?: string) => {
+    const res = NextResponse.redirect(`${origin(req)}/register${result ? `?login=${result}` : ""}`);
+    res.cookies.delete({ name: OAUTH_COOKIE, path: "/api/auth" });
+    res.headers.set("cache-control", "no-store");
+    return res;
+  };
+  if (!configured()) return back("unavailable");
+  // น้องกดยกเลิกที่หน้า Google
+  if (req.nextUrl.searchParams.get("error") === "access_denied") return back("cancelled");
+
+  const result = await finishLogin(req).catch(() => null);
+  if (!result) return back("failed");
+  const res = back();
+  const c = sessionCookie(result.sub, result.user, req);
+  res.cookies.set(c.name, c.value, c.options);
+  return res;
+}
