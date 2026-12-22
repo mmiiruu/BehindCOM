@@ -6,7 +6,8 @@ import type { Photo } from "./draft";
 
 // ม.ปลายปีการศึกษานี้ เผื่อน้องที่เรียนเร็วหรือช้า
 const YEARS = Array.from({ length: 10 }, (_, i) => 2556 - i);
-const MAX_PHOTO = 5 * 1024 * 1024;
+// รูปถูกย่อในเครื่องก่อนส่ง จึงรับไฟล์ใหญ่ได้
+const MAX_PHOTO = 15 * 1024 * 1024;
 
 type Props = {
   field: Field;
@@ -128,7 +129,7 @@ function PhotoInput({ field: f, error, photo, onPhoto, cls }: Pick<Props, "field
     setOver(false);
     if (!file) return;
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return setProblem("ไฟล์นี้ใช้ไม่ได้ เลือกไฟล์ JPG, PNG หรือ WebP");
-    if (file.size > MAX_PHOTO) return setProblem("ไฟล์ใหญ่เกิน 5 MB ลองย่อรูปหรือเลือกรูปอื่น");
+    if (file.size > MAX_PHOTO) return setProblem("ไฟล์ใหญ่เกิน 15 MB ลองเลือกรูปอื่น");
     setProblem("");
     if (photo) URL.revokeObjectURL(photo.url);
     onPhoto({ name: file.name, url: URL.createObjectURL(file) });

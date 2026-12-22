@@ -36,6 +36,12 @@
 .prep { margin-top: var(--space-2xl); }
 .prep h2 { font-size: 1.25rem; }
 .prep ul { margin-top: var(--space-xs); color: var(--color-soft); }
+.receipt { display: grid; gap: var(--space-md); margin-top: var(--space-lg); padding: var(--space-lg); border-radius: var(--radius); background: var(--color-night); }
+.receipt dt { font-size: var(--text-sm); color: var(--color-soft); }
+.receipt dd { overflow-wrap: anywhere; }
+.receipt div:first-child dd { font: 600 2rem/1.3 var(--font-display); color: var(--color-dawn); }
+.receipt + .lead { margin-top: var(--space-lg); }
+.btn:disabled { cursor: progress; opacity: 0.7; }
 
 /* ช่องกรอก */
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg) var(--space-lg); margin-top: var(--space-xl); }

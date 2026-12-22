@@ -18,6 +18,8 @@ export type Draft = {
   consents: Record<string, boolean>;
   photo?: Photo;
   done: boolean;
+  /** ส่งเข้าชีตแล้ว */
+  submitted?: { id: string; at: string };
 };
 
 const KEY = "camp-draft";

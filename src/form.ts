@@ -63,7 +63,7 @@ export const steps: Step[] = [
     fields: [
       { id: "dream", label: "ถ้าเขียนโปรแกรมอะไรก็ได้ น้องอยากสร้างอะไร", type: "textarea", maxLength: 500, missing: "เล่าให้ฟังสักหน่อยว่าอยากสร้างอะไร" },
       { id: "why", label: "ทำไมถึงอยากมาค่ายนี้", type: "textarea", maxLength: 500, missing: "บอกเหตุผลที่อยากมาค่าย" },
-      { id: "photo", label: "รูปถ่ายหน้าตรง", type: "photo", hint: "ไฟล์ JPG, PNG หรือ WebP ไม่เกิน 5 MB", missing: "เลือกรูปถ่าย 1 รูป" },
+      { id: "photo", label: "รูปถ่ายหน้าตรง", type: "photo", hint: "ไฟล์ JPG, PNG หรือ WebP ไม่เกิน 15 MB", missing: "เลือกรูปถ่าย 1 รูป" },
     ],
   },
 ];
@@ -72,11 +72,11 @@ export const REVIEW_TITLE = "ตรวจทานและส่ง";
 
 export type ConsentId = "privacy" | "health" | "guardian" | "media";
 
-export const consents: { id: ConsentId; text: string; optional?: boolean }[] = [
-  { id: "privacy", text: "ยินยอมให้ค่ายเก็บและใช้ข้อมูลในใบสมัคร เพื่อคัดเลือกและจัดค่าย" },
-  { id: "health", text: "ยินยอมให้ค่ายเก็บข้อมูลสุขภาพและอาหาร เพื่อดูแลความปลอดภัยระหว่างค่าย" },
-  { id: "guardian", text: "ผู้ปกครองรับทราบและอนุญาตให้สมัครแล้ว" },
-  { id: "media", text: "ยินยอมให้ใช้ภาพถ่ายจากค่ายในการประชาสัมพันธ์", optional: true },
+export const consents: { id: ConsentId; text: string; optional?: boolean; /** หัวคอลัมน์ในชีต */ short: string }[] = [
+  { id: "privacy", short: "ยินยอม: ใช้ข้อมูล", text: "ยินยอมให้ค่ายเก็บและใช้ข้อมูลในใบสมัคร เพื่อคัดเลือกและจัดค่าย" },
+  { id: "health", short: "ยินยอม: ข้อมูลสุขภาพ", text: "ยินยอมให้ค่ายเก็บข้อมูลสุขภาพและอาหาร เพื่อดูแลความปลอดภัยระหว่างค่าย" },
+  { id: "guardian", short: "ผู้ปกครองอนุญาต", text: "ผู้ปกครองรับทราบและอนุญาตให้สมัครแล้ว" },
+  { id: "media", short: "ยินยอม: ใช้ภาพประชาสัมพันธ์", text: "ยินยอมให้ใช้ภาพถ่ายจากค่ายในการประชาสัมพันธ์", optional: true },
 ];
 
 export const privacyDetail = [

@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Scene } from "@/components/Scene";
 import { camp } from "@/content";
-import { consents, display, isVisible, privacyDetail, REVIEW_TITLE, steps, validate } from "@/form";
+import { consents, display, isVisible, MONTHS, privacyDetail, REVIEW_TITLE, steps, validate } from "@/form";
 import { clearDraft, getDraft, serverDraft, setDraft, subscribe } from "./draft";
 import { FieldInput } from "./FieldInput";
+import { shrinkPhoto } from "./photo";
 
 const TITLES = [...steps.map((s) => s.title), REVIEW_TITLE];
 const LAST = TITLES.length - 1;
@@ -21,10 +22,17 @@ const loadAuth = () =>
     .then((r) => (r.ok ? (r.json() as Promise<Auth>) : Promise.reject()))
     .catch(() => ({ mode: "google", user: null }) as Auth));
 
+/** "2026-12-22 17:30:12" เป็น "22 ธันวาคม 2569 เวลา 17:30 น." */
+const when = (at: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(at);
+  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${Number(m[1]) + 543} เวลา ${m[4]} น.` : at;
+};
+
 const NOTES: Record<string, string> = {
   cancelled: "ยกเลิกการเข้าสู่ระบบแล้ว กดปุ่มอีกครั้งเมื่อพร้อม",
   failed: "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง ถ้ายังไม่ได้ ลองเปิดใน Chrome หรือ Safari",
   unavailable: "ตอนนี้ยังเข้าสู่ระบบด้วย Google ไม่ได้ ลองใหม่ภายหลัง",
+  expired: "หมดเวลาเข้าสู่ระบบ เข้าสู่ระบบด้วยบัญชีเดิมแล้วกดส่งอีกครั้ง คำตอบยังอยู่ครบ",
 };
 
 const noop = () => () => {};
@@ -42,6 +50,7 @@ export function RegisterFlow() {
   const [mode, setMode] = useState<Auth["mode"]>();
   const [leaving, setLeaving] = useState(false);
   const [note, setNote] = useState("");
+  const [sending, setSending] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
@@ -64,6 +73,16 @@ export function RegisterFlow() {
         // เปลี่ยนบัญชี ไม่เอาคำตอบของบัญชีเดิมมาให้เห็น
         if (d.email && d.email !== user.email) clearDraft();
         setDraft({ signedIn: true, email: user.email });
+        // เคยส่งแล้ว เปิดมาใหม่ให้เห็นเลขที่ใบสมัคร
+        fetch("/api/apply", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((s) => {
+            if (!live || !s?.submitted) return;
+            const now = getDraft();
+            const fresh = !Object.values(now.values).some(Boolean);
+            setDraft({ submitted: { id: s.id, at: s.at }, ...(fresh && { done: true }) });
+          })
+          .catch(() => {});
       } else {
         if (d.signedIn) setDraft({ signedIn: false });
         if (result && NOTES[result]) setNote(NOTES[result]);
@@ -163,10 +182,62 @@ export function RegisterFlow() {
       return;
     }
     if (step < LAST) return goTo(step + 1);
-    // ยังไม่มี backend จึงไม่ส่งข้อมูล แค่แสดงหน้าตาของหน้าถัดไป
-    moved.current = true;
-    setSummary("");
-    setDraft({ done: true });
+    if (mode !== "google") {
+      // โหมดตัวอย่าง ไม่ส่งข้อมูล แค่แสดงหน้าถัดไป
+      moved.current = true;
+      setSummary("");
+      setDraft({ done: true });
+      return;
+    }
+    send();
+  };
+
+  const send = async () => {
+    if (sending) return;
+    setSending(true);
+    setSummary("กำลังส่งใบสมัคร");
+    const photoStep = steps.findIndex((s) => s.fields.some((f) => f.type === "photo"));
+    const photoId = steps[photoStep]?.fields.find((f) => f.type === "photo")?.id ?? "photo";
+    try {
+      let image = "";
+      if (photo) {
+        try {
+          image = await shrinkPhoto(photo.url);
+        } catch {
+          goTo(photoStep);
+          setErrors({ [photoId]: "เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น หรือแคปหน้าจอรูปนั้นแล้วเลือกใหม่" });
+          return;
+        }
+      }
+      const res = await fetch("/api/apply", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ values, consents: draft.consents, photo: image }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) {
+        moved.current = true;
+        setSummary("");
+        setDraft({ done: true, submitted: { id: body.id, at: body.at } });
+      } else if (res.status === 401) {
+        moved.current = true;
+        setNote(NOTES.expired);
+        setDraft({ signedIn: false });
+      } else if (res.status === 422 && body.field) {
+        const at = steps.findIndex((s) => s.fields.some((f) => f.id === body.field));
+        if (at >= 0) goTo(at);
+        setErrors({ [body.field]: body.message });
+        setSummary(body.message);
+      } else if (res.status === 503) {
+        setSummary("ตอนนี้ยังไม่เปิดรับใบสมัคร คำตอบยังอยู่ในแท็บนี้");
+      } else {
+        setSummary("ส่งไม่สำเร็จ ลองกดส่งอีกครั้ง คำตอบยังอยู่ครบ");
+      }
+    } catch {
+      setSummary("ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วกดส่งอีกครั้ง คำตอบยังอยู่ครบ");
+    } finally {
+      setSending(false);
+    }
   };
 
   // รูปไม่อยู่ใน storage รีเฟรชแล้วต้องเลือกใหม่
@@ -276,7 +347,9 @@ export function RegisterFlow() {
                 {step === LAST && incomplete >= 0 ? (
                   <button className="btn" type="button" onClick={() => goTo(incomplete)}>กลับไปกรอกให้ครบ</button>
                 ) : (
-                  <button className="btn" type="submit">{step < LAST ? "ถัดไป" : "ส่งใบสมัคร"}</button>
+                  <button className="btn" type="submit" disabled={sending} aria-busy={sending}>
+                    {step < LAST ? "ถัดไป" : sending ? "กำลังส่ง" : draft.submitted ? "ส่งฉบับแก้ไข" : "ส่งใบสมัคร"}
+                  </button>
                 )}
               </div>
               <p className="summary" role="status">{summary}</p>
@@ -285,7 +358,24 @@ export function RegisterFlow() {
           </>
         )}
 
-        {view === "done" && (
+        {view === "done" && draft.submitted && (
+          <div className="panel">
+            <h1 ref={heading} tabIndex={-1}>ส่งใบสมัครแล้ว</h1>
+            <dl className="receipt">
+              <div><dt>เลขที่ใบสมัคร</dt><dd>{draft.submitted.id}</dd></div>
+              <div><dt>บันทึกล่าสุด</dt><dd>{when(draft.submitted.at)}</dd></div>
+              <div><dt>บัญชี</dt><dd>{draft.email}</dd></div>
+            </dl>
+            <p className="lead">ประกาศผลที่หน้านี้ เข้าสู่ระบบด้วยบัญชีเดิมแล้วจะเห็นผล</p>
+            <p className="small">ถ้าต้องแก้ ส่งใหม่ได้ก่อนปิดรับสมัคร ฉบับใหม่จะแทนฉบับเดิม</p>
+            <div className="actions">
+              <button className="btn btn--quiet" type="button" onClick={() => goTo(Object.values(values).some(Boolean) ? LAST : 0)}>แก้ไขใบสมัคร</button>
+              <Link className="btn" href="/">กลับหน้าแรก</Link>
+            </div>
+          </div>
+        )}
+
+        {view === "done" && !draft.submitted && (
           <div className="panel">
             <h1 ref={heading} tabIndex={-1}>ตัวอย่างหน้าสมัครเสร็จ</h1>
             <p className="lead">
