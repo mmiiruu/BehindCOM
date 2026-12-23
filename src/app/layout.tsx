@@ -15,7 +15,7 @@ export const viewport: Viewport = { themeColor: "#0d0d0d", colorScheme: "dark" }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="th" data-look={camp.look} className={`${display.variable} ${body.variable}`}>
+    <html lang="th" className={`${display.variable} ${body.variable}`}>
       <body>{children}</body>
     </html>
   );

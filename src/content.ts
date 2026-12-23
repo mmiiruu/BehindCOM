@@ -4,11 +4,13 @@
  * ถ้อยคำใช้ธีม SEARCH.exe
  */
 
+export type Look = "ring" | "road";
+
 export const camp = {
   name: "หลังจอ Comsci",
 
   /** ภาพประกอบทั้งเว็บ: "ring" = วงกลมที่โดนแฮก (เบา), "road" = ถนนไปหาเช้า (สวยแต่กินเครื่อง) */
-  look: "ring" as "ring" | "road",
+  look: "ring" as Look,
 
   /** เปลี่ยนเป็นลิงก์ Google Form ได้ เช่น "https://forms.gle/xxxx" */
   applyUrl: "/register",

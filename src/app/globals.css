@@ -26,6 +26,16 @@
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
+/* ชุดสีที่สอง ลองใช้กับหน้า /road พื้นยังเป็น midnight สีเดียว
+ *   dawn = แสงเช้า (ปุ่ม ตัวเลข คำที่ค้นเจอ), soft = ตัวหนังสือรอง */
+[data-look="road"] {
+  --color-night: #1d1a73;
+  --color-dusk: #4d3c73;
+  --color-indigo: #503f8c;
+  --color-dawn: #f2daac;
+  --color-soft: #919cd9;
+}
+
 :root {
   --text-hero: clamp(2.75rem, 6.9vw, 6rem);
   --text-h2: clamp(2rem, 1.2rem + 2.8vw, 3.5rem);

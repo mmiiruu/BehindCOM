@@ -171,7 +171,7 @@ function start(canvas: HTMLCanvasElement, want: { current: { day: number; travel
   gl.useProgram(prog);
 
   const u = Object.fromEntries(UNIFORMS.map((n) => [n, gl.getUniformLocation(prog, n)]));
-  const css = getComputedStyle(document.documentElement);
+  const css = getComputedStyle(canvas);
   for (const [name, token] of Object.entries(COLORS)) {
     const hex = css.getPropertyValue(`--color-${token}`).trim().replace("#", "");
     gl.uniform3fv(gl.getUniformLocation(prog, name), [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255));
