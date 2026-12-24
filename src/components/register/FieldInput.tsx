@@ -41,6 +41,7 @@ export function FieldInput({ field: f, value, error, photo, onChange, onPhoto, o
     </div>
   );
   const cls = `field-row${f.half ? " field-row--half" : ""}`;
+  const promptBlock = f.prompt ? <ChallengeCard prompt={f.prompt} /> : null;
 
   if (f.type === "choice")
     return (
@@ -89,33 +90,86 @@ export function FieldInput({ field: f, value, error, photo, onChange, onPhoto, o
     );
   }
 
-  if (f.type === "photo") return <PhotoInput {...{ field: f, error, photo, onPhoto, cls }} />;
+  if (f.type === "photo") return (
+    <>
+      {promptBlock}
+      <PhotoInput {...{ field: f, error, photo, onPhoto, cls }} />
+    </>
+  );
 
   return (
-    <div className={cls}>
-      <label htmlFor={f.id}>{label}</label>
-      {long ? (
-        <textarea {...common} rows={5} maxLength={f.maxLength} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} />
-      ) : f.type === "select" ? (
-        <span className="select">
-          <select {...common} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur}>
-            <option value="" disabled>เลือก</option>
-            {f.options!.map((o) => <option key={o}>{o}</option>)}
-          </select>
-        </span>
-      ) : (
-        <input
-          {...common}
-          type={f.type}
-          inputMode={f.type === "tel" ? "tel" : undefined}
-          autoComplete={f.autoComplete ?? "off"}
-          maxLength={f.maxLength ?? (f.type === "tel" ? 14 : undefined)}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onBlur={onBlur}
-        />
+    <>
+      {promptBlock}
+      <div className={cls}>
+        <label htmlFor={f.id}>{label}</label>
+        {long ? (
+          <textarea {...common} rows={5} maxLength={f.maxLength} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} />
+        ) : f.type === "select" ? (
+          <span className="select">
+            <select {...common} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur}>
+              <option value="" disabled>เลือก</option>
+              {f.options!.map((o) => <option key={o}>{o}</option>)}
+            </select>
+          </span>
+        ) : (
+          <input
+            {...common}
+            type={f.type}
+            inputMode={f.type === "tel" ? "tel" : f.type === "url" ? "url" : undefined}
+            autoComplete={f.autoComplete ?? "off"}
+            maxLength={f.maxLength ?? (f.type === "tel" ? 14 : undefined)}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onBlur={onBlur}
+          />
+        )}
+        {note}
+      </div>
+    </>
+  );
+}
+
+function ChallengeCard({ prompt }: { prompt: NonNullable<Field["prompt"]> }) {
+  return (
+    <div className="field-row challenge">
+      <h2 className="challenge__title">{prompt.title}</h2>
+      {prompt.description.map((text, idx) => (
+        <p className="challenge__desc" key={idx}>{text}</p>
+      ))}
+      {prompt.bullets && prompt.bullets.length > 0 && (
+        <ul className="challenge__list">
+          {prompt.bullets.map((item, idx) => (
+            <li key={idx}>{item}</li>
+          ))}
+        </ul>
       )}
-      {note}
+      {prompt.hint && <p className="challenge__hint">{prompt.hint}</p>}
+      {prompt.example && (
+        <p className="challenge__example">
+          ตัวอย่างรูปแบบ: <code>{prompt.example}</code>
+        </p>
+      )}
+      {prompt.image && (
+        <div className="challenge__media">
+          {/* eslint-disable-next-line @next/next/no-img-element -- ภาพประกอบโจทย์ */}
+          <img src={prompt.image.src} alt={prompt.image.alt} />
+        </div>
+      )}
+      {prompt.links && prompt.links.length > 0 && (
+        <div className="challenge__links">
+          {prompt.links.map((link) => (
+            <a
+              key={link.href}
+              className="btn btn--quiet btn--small"
+              href={link.href}
+              target={link.external ? "_blank" : undefined}
+              rel={link.external ? "noopener noreferrer" : undefined}
+            >
+              {link.label}
+            </a>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
