@@ -4,16 +4,15 @@
 
 /* ด้านซ้ายพื้นเดียวตลอด วงกลมเป็นตัวบอกว่ามาไกลแค่ไหน */
 .side { background: var(--color-dusk); }
-.side__in { position: sticky; top: 0; z-index: 1; display: flex; flex-direction: column; height: 100svh; padding: var(--space-lg) var(--space-xl) var(--space-xl) var(--gutter); }
+.side__in { position: sticky; top: 0; z-index: 1; display: flex; flex-direction: column; height: 100svh; overflow: clip auto; padding: var(--space-lg) var(--space-xl) var(--space-xl) var(--gutter); }
 .side .wordmark { align-self: flex-start; }
 .side__stage { flex: 1; min-height: 0; margin: var(--space-md) calc(-1 * var(--space-xl)) calc(-1 * var(--space-xl)) calc(-1 * var(--gutter)); }
-.reg--form .steps { margin-top: var(--space-xl); }
+.reg--form .steps { margin-top: var(--space-lg); }
 .side__now, .bar { display: none; }
 .steps button { display: flex; align-items: center; gap: var(--space-sm); width: 100%; min-height: 44px; padding: var(--space-2xs) 0; border: 0; background: none; color: var(--color-soft); text-align: start; cursor: pointer; transition: color 160ms ease; }
-.steps button:disabled { cursor: default; }
-.steps [data-state="now"] button { color: var(--color-ink); font: 600 1.25rem/1.5 var(--font-display); }
-.steps [data-state="past"] button { color: var(--color-ink); }
-.steps svg { width: 18px; height: 18px; fill: none; stroke: var(--color-dawn); stroke-width: 2; }
+.steps [data-state="now"] button { color: var(--color-ink); font: 600 1.125rem/1.5 var(--font-display); }
+.steps [data-state="filled"] button { color: var(--color-ink); }
+.steps svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--color-dawn); stroke-width: 2; }
 
 /* เนื้อหาด้านขวา */
 .pane { position: relative; z-index: 1; display: flex; flex-direction: column; padding: var(--space-lg) var(--gutter) var(--space-3xl) var(--space-2xl); }
@@ -41,13 +40,39 @@
 .receipt dd { overflow-wrap: anywhere; }
 .receipt div:first-child dd { font: 600 2rem/1.3 var(--font-display); color: var(--color-dawn); }
 .receipt + .lead { margin-top: var(--space-lg); }
-.btn:disabled { cursor: progress; opacity: 0.7; }
+.btn:disabled { cursor: not-allowed; opacity: 0.5; }
+.btn:disabled:active { transform: none; }
+.btn[aria-busy="true"] { cursor: progress; opacity: 0.7; }
+
+/* โจทย์ */
+.blocks { display: grid; gap: var(--space-lg); margin-top: var(--space-xl); }
+.blocks > * { min-width: 0; }
+.blocks h2 { margin-bottom: var(--space-sm); font-size: 1.25rem; }
+.blocks__story { padding: var(--space-lg); border-radius: var(--radius); background: var(--color-night); }
+.blocks__question { font-weight: 500; font-size: var(--text-lead); line-height: 1.65; }
+.blocks__hint { padding: var(--space-md) var(--space-lg); border-radius: var(--radius); background: var(--color-indigo); }
+.blocks__hint strong { display: block; font-family: var(--font-display); }
+.blocks img { display: block; width: 100%; height: auto; border-radius: var(--radius); }
+.blocks .btn { justify-self: start; max-width: 100%; white-space: normal; text-align: center; }
+.blocks__pending { padding: var(--space-md) var(--space-lg); border: 1px dashed var(--color-dawn); border-radius: var(--radius); color: var(--color-soft); }
+.blocks li { margin-top: var(--space-xs); padding-inline-start: var(--space-2xs); }
+.blocks :is(ol, ul) { padding-inline-start: 1.4em; }
+.blocks ol { list-style: decimal; }
+.blocks ul { list-style: disc; }
+.blocks li::marker { color: var(--color-dawn); }
+.criteria { padding: var(--space-lg); border-radius: var(--radius); background: var(--color-dusk); }
+.criteria dl > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: var(--space-md); padding-block: var(--space-xs); }
+.criteria dt { font-weight: 500; }
+.criteria dd { color: var(--color-soft); overflow-wrap: anywhere; }
 
 /* ช่องกรอก */
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg) var(--space-lg); margin-top: var(--space-xl); }
 .field-row { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 0; border: 0; }
 .field-row--half { grid-column: span 1; }
 .field-row > label, .field-row > legend { display: block; margin-bottom: var(--space-xs); padding: 0; font-weight: 500; }
+.fields__title { grid-column: 1 / -1; font-size: 1.25rem; }
+.fields__title:not(:first-child) { margin-top: var(--space-lg); }
+.help { margin-bottom: var(--space-xs); font-size: var(--text-sm); color: var(--color-soft); }
 .optional { font-weight: 400; color: var(--color-soft); }
 .field-row input:not([type="radio"], [type="file"]), .field-row textarea, .field-row select { display: block; width: 100%; min-height: 52px; padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-dawn); border-radius: var(--radius); background: var(--color-night); outline: 2px solid transparent; outline-offset: -2px; transition: background-color 160ms ease; }
 .field-row textarea { resize: vertical; min-height: 140px; }
@@ -84,6 +109,8 @@
 .reg--done .actions > :last-child { margin: 0; }
 .summary { min-height: 1.7em; margin-top: var(--space-sm); color: var(--color-error); text-align: end; }
 
+.blocked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm) var(--space-md); margin-top: var(--space-lg); padding: var(--space-md) var(--space-lg); border-radius: var(--radius); background: var(--color-dusk); }
+
 /* ตรวจทาน */
 .review { margin-top: var(--space-xl); }
 .review header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-indigo); }
@@ -112,7 +139,7 @@
 @keyframes step { from { opacity: 0; transform: translateY(10px); } }
 
 @media (hover: hover) and (pointer: fine) {
-  .steps button:not(:disabled):hover { color: var(--color-ink); }
+  .steps button:hover { color: var(--color-ink); }
   .choices label:hover input:not(:checked) + span { background-color: var(--color-indigo); }
   .field-row :is(input, textarea, select):hover { background-color: var(--color-dusk); }
 }
@@ -124,9 +151,10 @@
   .reg--form .side { position: sticky; top: 0; z-index: 5; }
   .reg--form .side__in { padding-bottom: var(--space-sm); }
   .reg--form .side__stage, .reg--form .wordmark, .steps { display: none; }
-  .side__now { display: flex; justify-content: space-between; gap: var(--space-md); font-size: var(--text-sm); color: var(--color-soft); }
-  .side__now span:first-child { font-weight: 500; color: var(--color-ink); white-space: nowrap; }
-  .side__now span + span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  [data-menu="true"] .steps { display: block; order: 1; max-height: 70svh; margin-top: var(--space-xs); overflow-y: auto; }
+  .side__now { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font-size: var(--text-sm); color: var(--color-soft); text-align: start; cursor: pointer; }
+  .side__now span:first-child { min-width: 0; overflow: hidden; font-weight: 500; color: var(--color-ink); text-overflow: ellipsis; white-space: nowrap; }
+  .side__now span + span { flex: none; text-decoration: underline; text-underline-offset: 0.3em; }
   .account a { display: inline-flex; flex: none; align-items: center; min-height: 44px; margin-inline-end: auto; color: var(--color-ink); text-decoration: underline; text-underline-offset: 0.3em; }
   /* แถบขั้นตอนเกาะขอบบน ช่องที่ได้โฟกัสต้องไม่โดนบัง รวมป้ายชื่อด้วย */
   html:has(.reg--form) { scroll-padding-block: 9rem 2rem; }
@@ -142,5 +170,6 @@
   .google { width: 100%; }
   .choices span { min-width: 56px; padding-inline: var(--space-md); }
   .actions .btn { padding-inline: var(--space-lg); }
+  .criteria dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .review dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }

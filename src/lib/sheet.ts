@@ -67,7 +67,7 @@ export function prepare(input: unknown): { problem: Problem } | { payload: objec
         const bytes = Buffer.from(photo, "base64");
         const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
         if (!jpeg || bytes.length > MAX_PHOTO_BYTES) return { problem: { field: f.id, message: "รูปนี้ใช้ไม่ได้ ลองเลือกรูปอื่น" } };
-        photoField = { label: f.label, data: bytes.toString("base64") };
+        photoField = { label: f.column ?? f.label, data: bytes.toString("base64") };
       }
       continue;
     }
@@ -77,7 +77,7 @@ export function prepare(input: unknown): { problem: Problem } | { payload: objec
     const shown = isVisible(f, values) ? values[f.id] : "";
     const value = f.type === "tel" ? shown.replace(/[\s-]/g, "") : shown;
     if (value && f.options && !f.options.includes(value)) return { problem: { field: f.id, message: f.missing } };
-    fields.push({ label: f.label, value: display(f, value), sensitive: !!f.sensitive });
+    fields.push({ label: f.column ?? f.label, value: display(f, value), sensitive: !!f.sensitive });
   }
 
   for (const c of consents) if (!c.optional && given[c.id] !== true) return { problem: { field: c.id, message: "ต้องยินยอมข้อนี้ก่อนส่ง" } };

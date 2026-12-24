@@ -24,7 +24,7 @@ export function FieldInput({ field: f, value, error, photo, onChange, onPhoto, o
   const common = {
     id: f.id,
     "aria-invalid": !!error,
-    "aria-describedby": error || f.hint || f.maxLength ? noteId : undefined,
+    "aria-describedby": [f.help && `${f.id}-help`, (error || f.hint) && noteId].filter(Boolean).join(" ") || undefined,
     "aria-required": !f.optional,
   } as const;
   const label = (
@@ -33,6 +33,7 @@ export function FieldInput({ field: f, value, error, photo, onChange, onPhoto, o
       {f.optional && <span className="optional"> (ไม่บังคับ)</span>}
     </>
   );
+  const help = f.help && <p className="help" id={`${f.id}-help`}>{f.help}</p>;
   const long = f.type === "textarea";
   const note = (
     <div className="note" id={noteId}>
@@ -94,8 +95,9 @@ export function FieldInput({ field: f, value, error, photo, onChange, onPhoto, o
   return (
     <div className={cls}>
       <label htmlFor={f.id}>{label}</label>
+      {help}
       {long ? (
-        <textarea {...common} rows={5} maxLength={f.maxLength} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} />
+        <textarea {...common} rows={6} maxLength={f.maxLength} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} />
       ) : f.type === "select" ? (
         <span className="select">
           <select {...common} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur}>
@@ -106,8 +108,8 @@ export function FieldInput({ field: f, value, error, photo, onChange, onPhoto, o
       ) : (
         <input
           {...common}
-          type={f.type}
-          inputMode={f.type === "tel" ? "tel" : undefined}
+          type={f.type === "tel" ? "tel" : "text"}
+          inputMode={f.type === "tel" ? "tel" : f.type === "youtube" ? "url" : undefined}
           autoComplete={f.autoComplete ?? "off"}
           maxLength={f.maxLength ?? (f.type === "tel" ? 14 : undefined)}
           value={value}

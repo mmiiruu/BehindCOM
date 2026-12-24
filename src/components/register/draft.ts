@@ -1,9 +1,9 @@
-import type { Values } from "@/form";
+import { steps, type Values } from "@/form";
 
 /*
- * ร่างใบสมัคร อยู่ใน sessionStorage ของแท็บนี้เท่านั้น
- * รีเฟรชแล้วยังอยู่ ปิดแท็บแล้วหาย เพราะมีข้อมูลสุขภาพและน้องอาจใช้เครื่องโรงเรียน
- * ตอนต่อระบบเก็บใบสมัคร ให้เปลี่ยนที่ไฟล์นี้
+ * ร่างใบสมัคร แยกเก็บสองที่
+ *   ข้อมูลส่วนตัว (step ที่เป็น personal) อยู่ใน sessionStorage ปิดแท็บแล้วหาย เพราะน้องอาจใช้เครื่องโรงเรียน
+ *   คำตอบโจทย์ อยู่ใน localStorage ปิดแล้วกลับมาทำต่อได้ ลบเมื่อส่งแล้ว ออกจากระบบ หรือเปลี่ยนบัญชี
  */
 
 export type Photo = { name: string; url: string };
@@ -12,8 +12,6 @@ export type Draft = {
   /** อีเมลของบัญชีที่ล็อกอิน */
   email: string;
   step: number;
-  /** ไปได้ไกลสุดถึงขั้นไหน */
-  reached: number;
   values: Values;
   consents: Record<string, boolean>;
   photo?: Photo;
@@ -23,7 +21,9 @@ export type Draft = {
 };
 
 const KEY = "camp-draft";
-const EMPTY: Draft = { signedIn: false, email: "", step: 0, reached: 0, values: {}, consents: {}, done: false };
+const ANSWERS_KEY = "camp-answers";
+const ANSWER_IDS = steps.filter((s) => !s.personal).flatMap((s) => s.fields.map((f) => f.id));
+const EMPTY: Draft = { signedIn: false, email: "", step: 0, values: {}, consents: {}, done: false };
 
 let state = EMPTY;
 let loaded = false;
@@ -36,6 +36,9 @@ export function getDraft() {
     loaded = true;
     try {
       state = { ...EMPTY, ...JSON.parse(sessionStorage.getItem(KEY) ?? "{}") };
+      const kept = JSON.parse(localStorage.getItem(ANSWERS_KEY) ?? "null") as Pick<Draft, "email" | "values"> | null;
+      if (kept && (!state.email || state.email === kept.email))
+        state = { ...state, email: kept.email, values: { ...kept.values, ...state.values } };
     } catch {
       // เบราว์เซอร์ไม่ให้ใช้ storage ก็กรอกต่อได้ แค่รีเฟรชแล้วหาย
     }
@@ -48,6 +51,9 @@ export function setDraft(patch: Partial<Draft>) {
   try {
     // รูปอยู่ในหน่วยความจำเท่านั้น เก็บลง storage ไม่ได้
     sessionStorage.setItem(KEY, JSON.stringify({ ...state, photo: undefined }));
+    const answers = Object.fromEntries(ANSWER_IDS.filter((id) => state.values[id]).map((id) => [id, state.values[id]]));
+    if (state.done || !Object.keys(answers).length) localStorage.removeItem(ANSWERS_KEY);
+    else localStorage.setItem(ANSWERS_KEY, JSON.stringify({ email: state.email, values: answers }));
   } catch {}
   listeners.forEach((l) => l());
 }

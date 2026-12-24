@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Scene } from "@/components/Scene";
 import { camp } from "@/content";
-import { consents, display, isVisible, MONTHS, privacyDetail, REVIEW_TITLE, steps, validate } from "@/form";
+import { consents, display, isVisible, MONTHS, privacyDetail, problems, REVIEW_TITLE, steps, validate } from "@/form";
 import { clearDraft, getDraft, serverDraft, setDraft, subscribe } from "./draft";
+import { Blocks } from "./Blocks";
 import { FieldInput } from "./FieldInput";
 import { shrinkPhoto } from "./photo";
 
 const TITLES = [...steps.map((s) => s.title), REVIEW_TITLE];
+const NAV = [...steps.map((s) => s.nav ?? s.title), REVIEW_TITLE];
 const LAST = TITLES.length - 1;
 /** บัญชีตัวอย่าง ใช้เมื่อเว็บยังไม่ได้ตั้งค่า Google */
 const SAMPLE = "sample@example.com";
@@ -41,10 +43,12 @@ const embeddedApp = () => {
   return /\bLine\//i.test(ua) ? "LINE" : /Instagram/i.test(ua) ? "Instagram" : /FBAN|FBAV/i.test(ua) ? "Facebook" : "";
 };
 
+const focusField = (el: HTMLElement) => (el.matches("fieldset") ? el.querySelector<HTMLElement>("input, select") : el)?.focus();
+
 export function RegisterFlow() {
   const draft = useSyncExternalStore(subscribe, getDraft, serverDraft);
   const app = useSyncExternalStore(noop, embeddedApp, () => "");
-  const { signedIn, step, reached, values, photo, done } = draft;
+  const { signedIn, step, values, photo, done } = draft;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState("");
   const [mode, setMode] = useState<Auth["mode"]>();
@@ -53,6 +57,9 @@ export function RegisterFlow() {
   const [sending, setSending] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
+  /** ช่องที่ต้องโฟกัสหลังเปลี่ยนหน้า ถ้าไม่มีให้โฟกัสหัวข้อ */
+  const target = useRef("");
+  const [menu, setMenu] = useState(false);
 
   useEffect(() => {
     // ผลจากหน้า Google ส่งกลับมาทาง ?login= อ่านแล้วลบออกจากที่อยู่
@@ -98,8 +105,12 @@ export function RegisterFlow() {
   }, []);
 
   const view = !signedIn ? "login" : done ? "done" : "form";
-  // ยิ่งกรอกไปไกล ภาพด้านซ้ายยิ่งสมบูรณ์
-  const progress = view === "login" ? 0 : view === "done" ? 1 : (step + 1) / (LAST + 2);
+  const left = steps.map((s) => Object.keys(problems(s, values, photo?.name)).length);
+  const leftTotal = left.reduce((a, b) => a + b, 0);
+  const incomplete = left.findIndex((n) => n > 0);
+  const filled = left.filter((n) => !n).length;
+  // ยิ่งทำครบหลายหน้า ภาพด้านซ้ายยิ่งสมบูรณ์
+  const progress = view === "login" ? 0 : view === "done" ? 1 : filled / (steps.length + 1);
 
   useEffect(() => {
     // ปุ่มย้อนกลับของเบราว์เซอร์พาไปขั้นก่อนหน้า ไม่ใช่ออกจากฟอร์ม
@@ -110,7 +121,8 @@ export function RegisterFlow() {
       moved.current = true;
       setErrors({});
       setSummary("");
-      setDraft({ step: Math.min(Math.max(n, 0), d.reached), done: false });
+      setMenu(false);
+      setDraft({ step: Math.min(Math.max(n, 0), LAST), done: false });
     };
     addEventListener("popstate", back);
     return () => removeEventListener("popstate", back);
@@ -120,16 +132,25 @@ export function RegisterFlow() {
     if (!moved.current) return;
     moved.current = false;
     scrollTo({ top: 0, behavior: "instant" });
-    heading.current?.focus({ preventScroll: true });
+    const el = target.current && document.getElementById(target.current);
+    target.current = "";
+    if (el) focusField(el);
+    else heading.current?.focus({ preventScroll: true });
   }, [view, step]);
 
-  const goTo = (n: number) => {
+  /** ไปหน้าไหนก็ได้โดยไม่ต้องกรอกให้ครบ ตรวจครบทุกช่องตอนส่ง */
+  const goTo = (n: number, found: Record<string, string> = {}) => {
     moved.current = true;
-    setErrors({});
+    target.current = Object.keys(found)[0] ?? "";
+    setErrors(found);
     setSummary("");
-    setDraft({ step: n, reached: Math.max(reached, n), done: false });
+    setMenu(false);
+    setDraft({ step: n, done: false });
     history.pushState(null, "", `?step=${n + 1}`);
   };
+
+  /** ไปหน้าที่ยังไม่ครบ พร้อมชี้ช่องที่ต้องแก้ */
+  const fix = (n: number) => goTo(n, problems(steps[n], values, photo?.name));
 
   const signIn = async () => {
     setNote("");
@@ -164,24 +185,17 @@ export function RegisterFlow() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (step < LAST) return goTo(step + 1);
+    if (incomplete >= 0) return fix(incomplete);
     const found: Record<string, string> = {};
-    if (step < LAST) {
-      for (const f of steps[step].fields) {
-        const message = validate(f, values, photo?.name);
-        if (message) found[f.id] = message;
-      }
-    } else {
-      for (const c of consents) if (!c.optional && !draft.consents[c.id]) found[c.id] = "ต้องยินยอมข้อนี้ก่อนส่ง";
-    }
+    for (const c of consents) if (!c.optional && !draft.consents[c.id]) found[c.id] = "ต้องยินยอมข้อนี้ก่อนส่ง";
     const bad = Object.keys(found);
     setErrors(found);
     if (bad.length) {
-      setSummary(step < LAST ? `ยังเหลือ ${bad.length} ช่องที่ต้องแก้` : "ติ๊กข้อที่จำเป็นให้ครบก่อนส่ง");
-      const el = document.getElementById(bad[0]);
-      (el?.matches("fieldset") ? el.querySelector<HTMLElement>("input, select") : el)?.focus();
+      setSummary("ติ๊กข้อที่จำเป็นให้ครบก่อนส่ง");
+      document.getElementById(bad[0])?.focus();
       return;
     }
-    if (step < LAST) return goTo(step + 1);
     if (mode !== "google") {
       // โหมดตัวอย่าง ไม่ส่งข้อมูล แค่แสดงหน้าถัดไป
       moved.current = true;
@@ -204,8 +218,7 @@ export function RegisterFlow() {
         try {
           image = await shrinkPhoto(photo.url);
         } catch {
-          goTo(photoStep);
-          setErrors({ [photoId]: "เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น หรือแคปหน้าจอรูปนั้นแล้วเลือกใหม่" });
+          goTo(photoStep, { [photoId]: "เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น หรือแคปหน้าจอรูปนั้นแล้วเลือกใหม่" });
           return;
         }
       }
@@ -225,11 +238,11 @@ export function RegisterFlow() {
         setDraft({ signedIn: false });
       } else if (res.status === 422 && body.field) {
         const at = steps.findIndex((s) => s.fields.some((f) => f.id === body.field));
-        if (at >= 0) goTo(at);
-        setErrors({ [body.field]: body.message });
+        if (at >= 0) goTo(at, { [body.field]: body.message });
+        else setErrors({ [body.field]: body.message });
         setSummary(body.message);
       } else if (res.status === 503) {
-        setSummary("ตอนนี้ยังไม่เปิดรับใบสมัคร คำตอบยังอยู่ในแท็บนี้");
+        setSummary("ตอนนี้ยังไม่เปิดรับใบสมัคร คำตอบยังอยู่ครบ");
       } else {
         setSummary("ส่งไม่สำเร็จ ลองกดส่งอีกครั้ง คำตอบยังอยู่ครบ");
       }
@@ -240,31 +253,28 @@ export function RegisterFlow() {
     }
   };
 
-  // รูปไม่อยู่ใน storage รีเฟรชแล้วต้องเลือกใหม่
-  const incomplete = steps.findIndex((s) => s.fields.some((f) => validate(f, values, photo?.name)));
-
   return (
-    <div className={`reg reg--${view}`}>
+    <div className={`reg reg--${view}`} data-menu={menu}>
       <aside className="side">
         <div className="side__in">
           <Link className="wordmark" href="/">{camp.name}</Link>
           {view === "form" && (
             <>
-              <p className="side__now">
-                <span>ขั้นที่ {step + 1} จาก {TITLES.length}</span>
-                {step < LAST && <span>ถัดไป {TITLES[step + 1]}</span>}
-              </p>
-              <ol className="steps" aria-label="ขั้นตอนการสมัคร">
-                {TITLES.map((title, i) => (
-                  <li key={title} data-state={i === step ? "now" : i < step ? "past" : "next"}>
-                    <button type="button" disabled={i > reached} aria-current={i === step ? "step" : undefined} onClick={() => i !== step && goTo(i)}>
+              <button className="side__now" type="button" aria-expanded={menu} aria-controls="steps" onClick={() => setMenu(!menu)}>
+                <span>{NAV[step]}</span>
+                <span>{menu ? "ปิดเมนู" : `หน้า ${step + 1}/${TITLES.length}`}</span>
+              </button>
+              <ol className="steps" id="steps" aria-label="หน้าในใบสมัคร กดข้ามไปหน้าไหนก่อนก็ได้">
+                {NAV.map((title, i) => (
+                  <li key={title} data-state={i === step ? "now" : left[i] === 0 ? "filled" : undefined}>
+                    <button type="button" aria-current={i === step ? "step" : undefined} onClick={() => (i === step ? setMenu(false) : goTo(i))}>
                       {title}
-                      {i < step && <svg viewBox="0 0 20 20" role="img" aria-label="กรอกแล้ว"><path d="M4 10.5l4 4 8-9" /></svg>}
+                      {left[i] === 0 && <svg viewBox="0 0 20 20" role="img" aria-label="กรอกครบแล้ว"><path d="M4 10.5l4 4 8-9" /></svg>}
                     </button>
                   </li>
                 ))}
               </ol>
-              <div className="bar" aria-hidden="true"><span style={{ transform: `scaleX(${(step + 1) / TITLES.length})` }} /></div>
+              <div className="bar" aria-hidden="true"><span style={{ transform: `scaleX(${filled / steps.length})` }} /></div>
             </>
           )}
           <div className="side__stage"><Scene place="side" progress={progress} /></div>
@@ -304,9 +314,9 @@ export function RegisterFlow() {
             <div className="prep">
               <h2>เตรียมไว้ก่อนเริ่ม</h2>
               <ul>
-                <li>รูปถ่ายหน้าตรง 1 รูป</li>
                 <li>ชื่อและเบอร์โทรผู้ปกครอง</li>
-                <li>เวลาประมาณ 10 นาที</li>
+                <li>เวลาทำโจทย์ 5 ข้อและคำถามทัศนคติ 5 ข้อ เข้าไปดูโจทย์ก่อนได้</li>
+                <li>คลิปแนะนำตัวไม่เกิน 2 นาที อัปโหลดขึ้น YouTube</li>
               </ul>
             </div>
           </div>
@@ -324,36 +334,41 @@ export function RegisterFlow() {
               {step < LAST ? (
                 <>
                   <p className="lead">{steps[step].intro}</p>
+                  {steps[step].blocks && <Blocks blocks={steps[step].blocks} />}
                   <div className="fields">
                     {steps[step].fields.filter((f) => isVisible(f, values)).map((f) => (
-                      <FieldInput
-                        key={f.id}
-                        field={f}
-                        value={values[f.id] ?? ""}
-                        error={errors[f.id] ?? ""}
-                        photo={photo}
-                        onChange={(v) => change(f.id, v)}
-                        onPhoto={(p) => { setDraft({ photo: p }); check(f.id, values, p); }}
-                        onBlur={() => values[f.id] && check(f.id)}
-                      />
+                      <Fragment key={f.id}>
+                        {f.heading && <h2 className="fields__title">{f.heading}</h2>}
+                        <FieldInput
+                          field={f}
+                          value={values[f.id] ?? ""}
+                          error={errors[f.id] ?? ""}
+                          photo={photo}
+                          onChange={(v) => change(f.id, v)}
+                          onPhoto={(p) => { setDraft({ photo: p }); check(f.id, values, p); }}
+                          onBlur={() => values[f.id] && check(f.id)}
+                        />
+                      </Fragment>
                     ))}
                   </div>
                 </>
               ) : (
-                <Review onEdit={goTo} errors={errors} onConsent={(id) => setErrors((e) => ({ ...e, [id]: "" }))} />
+                <Review onEdit={(n) => (left[n] ? fix(n) : goTo(n))} errors={errors} onConsent={(id) => setErrors((e) => ({ ...e, [id]: "" }))} />
               )}
               <div className="actions">
                 {step > 0 && <button className="btn btn--quiet" type="button" onClick={() => goTo(step - 1)}>ย้อนกลับ</button>}
-                {step === LAST && incomplete >= 0 ? (
-                  <button className="btn" type="button" onClick={() => goTo(incomplete)}>กลับไปกรอกให้ครบ</button>
-                ) : (
-                  <button className="btn" type="submit" disabled={sending} aria-busy={sending}>
-                    {step < LAST ? "ถัดไป" : sending ? "กำลังส่ง" : draft.submitted ? "ส่งฉบับแก้ไข" : "ส่งใบสมัคร"}
-                  </button>
-                )}
+                <button className="btn" type="submit" disabled={sending || (step === LAST && incomplete >= 0)} aria-busy={sending} aria-describedby={step === LAST && incomplete >= 0 ? "blocked" : undefined}>
+                  {step < LAST ? "ถัดไป" : sending ? "กำลังส่ง" : draft.submitted ? "ส่งฉบับแก้ไข" : "ส่งใบสมัคร"}
+                </button>
               </div>
+              {step === LAST && incomplete >= 0 && (
+                <div className="blocked">
+                  <p id="blocked">ยังส่งไม่ได้ เหลืออีก {leftTotal} ช่องที่ต้องกรอกหรือแก้</p>
+                  <button className="btn btn--quiet btn--small" type="button" onClick={() => fix(incomplete)}>ไปช่องแรกที่เหลือ</button>
+                </div>
+              )}
               <p className="summary" role="status">{summary}</p>
-              <p className="small">คำตอบเก็บไว้ในแท็บนี้ รีเฟรชแล้วยังอยู่ ยกเว้นรูป แต่ถ้าปิดแท็บจะหายไป</p>
+              <p className="small">คำตอบโจทย์เก็บไว้ในเครื่องนี้ ปิดแล้วกลับมาทำต่อได้ ส่วนข้อมูลส่วนตัวจะหายเมื่อปิดแท็บ ใช้เครื่องร่วมกับคนอื่นให้กดออกจากระบบเมื่อเลิกใช้</p>
             </form>
           </>
         )}
