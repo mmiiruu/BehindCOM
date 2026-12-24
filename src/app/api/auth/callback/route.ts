@@ -1,5 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { configured, finishLogin, OAUTH_COOKIE, origin, sessionCookie } from "@/lib/auth";
+import { recordLogin, sheetReady } from "@/lib/sheet";
 
 export async function GET(req: NextRequest) {
   const back = (result?: string) => {
@@ -17,5 +18,6 @@ export async function GET(req: NextRequest) {
   const res = back();
   const c = sessionCookie(result.sub, result.user, req);
   res.cookies.set(c.name, c.value, c.options);
+  if (sheetReady()) after(() => recordLogin(result.user).catch((e) => console.error("record login", e)));
   return res;
 }

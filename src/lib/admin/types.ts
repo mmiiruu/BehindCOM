@@ -11,6 +11,19 @@ export type AdminUser = {
   createdAt: string;
 };
 
+export type Confirmation = "" | "confirmed" | "declined";
+
+export type Duplicate = { id: string; reasons: string[] };
+
+export type AuditEntry = { at: string; actor: string; role: string; action: string; detail: string };
+
+export type CampSettings = {
+  open: boolean;
+  closeAt: string;
+  announce: boolean;
+  confirmBy: string;
+};
+
 export type ApplicantRecord = {
   id: string;
   email: string;
@@ -25,14 +38,23 @@ export type ApplicantRecord = {
   /** ลิงก์รูปถ่ายหน้าตรงจาก Google Drive (ถ้ามี) */
   photoUrl?: string;
   consents: Record<string, boolean>;
+  waitlistRank?: number | null;
+  confirmation?: Confirmation;
+  confirmationAt?: string;
+  confirmBy?: string;
+  duplicates?: Duplicate[];
+  deletedAt?: string;
+  deletedBy?: string;
 };
 
-export type ApplicantSort = "newest" | "oldest" | "score_desc" | "score_asc" | "id_asc";
+export type ApplicantSort = "newest" | "oldest" | "score_desc" | "score_asc" | "id_asc" | "rank_asc";
 
 export type ApplicantQuery = {
   search?: string;
   status?: ApplicationStatus | "all";
   grade?: string;
+  province?: string;
+  duplicatesOnly?: boolean;
   sort?: ApplicantSort;
 };
 
@@ -66,9 +88,14 @@ export interface AdminApiService {
   listApplicants(query?: ApplicantQuery): Promise<{ items: ApplicantRecord[]; total: number }>;
   getApplicant(id: string): Promise<ApplicantRecord | null>;
   updateApplicantReview(id: string, patch: { score?: number | null; reviewerNotes?: string }): Promise<ApplicantRecord>;
-  updateApplicantStatus(id: string, status: ApplicationStatus): Promise<ApplicantRecord>;
+  updateApplicantStatus(id: string, status: ApplicationStatus, waitlistRank?: number): Promise<ApplicantRecord>;
   updateApplicantValues(id: string, values: Record<string, string>): Promise<ApplicantRecord>;
   deleteApplicant(id: string): Promise<void>;
+  listDeleted(): Promise<ApplicantRecord[]>;
+  getHistory(id: string): Promise<AuditEntry[]>;
+  promoteWaitlist(confirmBy: string): Promise<ApplicantRecord>;
+  getSettings(): Promise<CampSettings>;
+  updateSettings(patch: Partial<CampSettings>): Promise<CampSettings>;
   listUsers(): Promise<AdminUser[]>;
   updateUserRole(userId: string, role: UserRole): Promise<AdminUser>;
 }

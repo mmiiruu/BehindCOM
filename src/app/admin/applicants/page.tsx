@@ -3,22 +3,26 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { STATUS_LABELS } from "@/lib/admin/permissions";
+import { WaitlistPanel } from "@/components/admin/WaitlistPanel";
+import { provinceOptions } from "@/lib/admin/fields";
+import { CONFIRMATION_LABELS, STATUS_LABELS } from "@/lib/admin/permissions";
 import { adminService } from "@/lib/admin/service";
-import type { ApplicantRecord, ApplicantSort, ApplicationStatus } from "@/lib/admin/types";
+import type { ApplicantRecord, ApplicantSort, ApplicationStatus, UserRole } from "@/lib/admin/types";
 
 export default function AdminApplicantsPage() {
   return (
     <AdminShell>
-      {() => <ApplicantsContent />}
+      {(user) => <ApplicantsContent role={user.role} />}
     </AdminShell>
   );
 }
 
-function ApplicantsContent() {
+function ApplicantsContent({ role }: { role: UserRole }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<ApplicationStatus | "all">("all");
   const [grade, setGrade] = useState("all");
+  const [province, setProvince] = useState("all");
+  const [duplicatesOnly, setDuplicatesOnly] = useState(false);
   const [sort, setSort] = useState<ApplicantSort>("newest");
   const [items, setItems] = useState<ApplicantRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,8 +38,8 @@ function ApplicantsContent() {
 
   useEffect(() => {
     let active = true;
-    adminService
-      .listApplicants({ search, status, grade, sort })
+    const timer = setTimeout(() => adminService
+      .listApplicants({ search, status, grade, province, duplicatesOnly, sort })
       .then((res) => {
         if (!active) return;
         setItems(res.items);
@@ -47,11 +51,12 @@ function ApplicantsContent() {
       })
       .finally(() => {
         if (active) setLoading(false);
-      });
+      }), search ? 350 : 0);
     return () => {
       active = false;
+      clearTimeout(timer);
     };
-  }, [search, status, grade, sort, reloadTick]);
+  }, [search, status, grade, province, duplicatesOnly, sort, reloadTick]);
 
   return (
     <>
@@ -107,8 +112,26 @@ function ApplicantsContent() {
           <option value="score_desc">คะแนนมากไปน้อย</option>
           <option value="score_asc">คะแนนน้อยไปมาก</option>
           <option value="id_asc">เลขที่ใบสมัคร</option>
+          <option value="rank_asc">ลำดับสำรอง</option>
         </select>
+        {provinceOptions.length > 0 && (
+          <select
+            className="adm-select"
+            aria-label="กรองตามจังหวัด"
+            value={province}
+            onChange={(e) => setProvince(e.target.value)}
+          >
+            <option value="all">ทุกจังหวัด</option>
+            {provinceOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        )}
+        <label className="adm-check">
+          <input type="checkbox" checked={duplicatesOnly} onChange={(e) => setDuplicatesOnly(e.target.checked)} />
+          เฉพาะที่น่าจะซ้ำ
+        </label>
       </div>
+
+      {role === "admin" && status === "waitlist" && <WaitlistPanel onDone={reload} />}
 
       {loading ? (
         <div className="adm-state">กำลังโหลดรายชื่อผู้สมัคร...</div>
@@ -141,7 +164,14 @@ function ApplicantsContent() {
             <tbody>
               {items.map((a) => (
                 <tr key={a.id}>
-                  <td>{a.id}</td>
+                  <td>
+                    {a.id}
+                    {!!a.duplicates?.length && (
+                      <div className="adm-sub">
+                        <span className="adm-badge adm-badge--warn">น่าจะซ้ำ {a.duplicates.map((d) => d.id).join(", ")}</span>
+                      </div>
+                    )}
+                  </td>
                   <td>
                     {a.values.firstName} {a.values.lastName} ({a.values.nickname})
                   </td>
@@ -152,7 +182,9 @@ function ApplicantsContent() {
                   <td>
                     <span className={`adm-badge adm-badge--${a.status}`}>
                       {STATUS_LABELS[a.status]}
+                      {a.status === "waitlist" && a.waitlistRank ? ` ลำดับ ${a.waitlistRank}` : ""}
                     </span>
+                    {a.status === "accepted" && <div className="adm-sub">{CONFIRMATION_LABELS[a.confirmation ?? ""]}</div>}
                   </td>
                   <td>{a.score ?? "-"}</td>
                   <td>{a.submittedAt}</td>

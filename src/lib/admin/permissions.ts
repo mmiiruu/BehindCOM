@@ -1,4 +1,4 @@
-import type { ApplicationStatus, UserRole } from "./types";
+import type { ApplicationStatus, Confirmation, UserRole } from "./types";
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   applicant: "ผู้สมัคร (Applicant)",
@@ -20,6 +20,12 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   accepted: "ผ่านการคัดเลือก",
   waitlist: "สำรอง",
   rejected: "ไม่ผ่านการคัดเลือก",
+};
+
+export const CONFIRMATION_LABELS: Record<Confirmation, string> = {
+  "": "ยังไม่ตอบรับสิทธิ์",
+  confirmed: "ยืนยันสิทธิ์แล้ว",
+  declined: "สละสิทธิ์แล้ว",
 };
 
 /**

@@ -4,11 +4,15 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { AnswerEditor } from "@/components/admin/AnswerEditor";
+import { AuditHistory } from "@/components/admin/AuditHistory";
+import { WaitlistRank } from "@/components/admin/WaitlistRank";
 import { consents, display, isVisible, steps } from "@/form";
 import {
   canDecideStatus,
   canEditOrDeleteApplicant,
   canScoreApplicant,
+  CONFIRMATION_LABELS,
   STATUS_LABELS,
 } from "@/lib/admin/permissions";
 import { adminService } from "@/lib/admin/service";
@@ -63,6 +67,7 @@ function ApplicantDetailContent({ id, role }: { id: string; role: UserRole }) {
   const [status, setStatus] = useState<ApplicationStatus>("pending");
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  const [editingAll, setEditingAll] = useState(false);
 
   const [editing, setEditing] = useState(false);
   const [editFirst, setEditFirst] = useState("");
@@ -121,7 +126,7 @@ function ApplicantDetailContent({ id, role }: { id: string; role: UserRole }) {
         score: parsedScore,
         reviewerNotes: notes,
       });
-      setApplicant(updated);
+      setApplicant({ ...updated, duplicates: applicant.duplicates });
       setNotice("บันทึกคะแนนและความเห็นแล้ว");
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
@@ -136,7 +141,7 @@ function ApplicantDetailContent({ id, role }: { id: string; role: UserRole }) {
     setNotice("");
     try {
       const updated = await adminService.updateApplicantStatus(applicant.id, nextStatus);
-      setApplicant(updated);
+      setApplicant({ ...updated, duplicates: applicant.duplicates });
       setStatus(updated.status);
       setNotice(`อัปเดตสถานะเป็น "${STATUS_LABELS[nextStatus]}" แล้ว`);
     } catch (e) {
@@ -207,7 +212,7 @@ function ApplicantDetailContent({ id, role }: { id: string; role: UserRole }) {
     );
   }
 
-  const videoUrl = applicant.values.video_url ?? "";
+  const videoUrl = applicant.values.video_url || applicant.values.clip || "";
   const embedUrl = videoUrl ? getYoutubeEmbedUrl(videoUrl) : null;
 
   return (
@@ -228,6 +233,34 @@ function ApplicantDetailContent({ id, role }: { id: string; role: UserRole }) {
           {STATUS_LABELS[applicant.status]}
         </span>
       </div>
+
+      {!!applicant.duplicates?.length && (
+        <div className="adm-warn" role="status">
+          <strong>ใบสมัครนี้น่าจะซ้ำ</strong>
+          <ul>
+            {applicant.duplicates.map((d) => (
+              <li key={d.id}>
+                <Link href={`/admin/applicants/${d.id}`}>{d.id}</Link> ตรงกันที่ {d.reasons.join(", ")}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {editingAll && canEditOrDeleteApplicant(role) && (
+        <AnswerEditor
+          applicant={applicant}
+          onClose={() => setEditingAll(false)}
+          onSaved={(updated) => {
+            setApplicant(updated);
+            setEditFirst(updated.values.firstName ?? "");
+            setEditLast(updated.values.lastName ?? "");
+            setEditSchool(updated.values.school ?? "");
+            setEditingAll(false);
+            setNotice("แก้ไขคำตอบผู้สมัครแล้ว");
+          }}
+        />
+      )}
 
       <div className="adm-detail-grid">
         <div className="adm-detail-stack">
@@ -384,6 +417,23 @@ function ApplicantDetailContent({ id, role }: { id: string; role: UserRole }) {
                 <option value="waitlist">{STATUS_LABELS.waitlist}</option>
                 <option value="rejected">{STATUS_LABELS.rejected}</option>
               </select>
+              {applicant.status === "waitlist" && (
+                <WaitlistRank
+                  key={applicant.waitlistRank}
+                  applicant={applicant}
+                  onSaved={(updated) => {
+                    setApplicant({ ...updated, duplicates: applicant.duplicates });
+                    setNotice(`ตั้งเป็นตัวสำรองลำดับ ${updated.waitlistRank} แล้ว`);
+                  }}
+                />
+              )}
+              {applicant.status === "accepted" && (
+                <p className="adm-sub">
+                  {CONFIRMATION_LABELS[applicant.confirmation ?? ""]}
+                  {applicant.confirmationAt ? ` เมื่อ ${applicant.confirmationAt}` : ""}
+                  {applicant.confirmBy ? ` · ให้ยืนยันภายใน ${applicant.confirmBy}` : ""}
+                </p>
+              )}
             </section>
           )}
 
@@ -420,6 +470,9 @@ function ApplicantDetailContent({ id, role }: { id: string; role: UserRole }) {
                   <button className="btn btn--quiet btn--small" type="button" onClick={() => setEditing(true)}>
                     แก้ไขข้อมูลพื้นฐาน
                   </button>
+                  <button className="btn btn--quiet btn--small" type="button" onClick={() => setEditingAll(true)}>
+                    แก้ไขคำตอบทุกช่อง
+                  </button>
                   <button className="btn btn--small adm-danger" type="button" disabled={saving} onClick={handleDelete}>
                     ลบใบสมัคร
                   </button>
@@ -427,6 +480,8 @@ function ApplicantDetailContent({ id, role }: { id: string; role: UserRole }) {
               )}
             </section>
           )}
+
+          <AuditHistory id={applicant.id} version={applicant} />
         </aside>
       </div>
     </>

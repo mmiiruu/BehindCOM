@@ -18,6 +18,8 @@ const NAV_ITEMS = [
   { href: "/admin", label: "ภาพรวม (Dashboard)" },
   { href: "/admin/applicants", label: "ผู้สมัคร (Applicants)" },
   { href: "/admin/users", label: "ผู้ใช้งาน (Users)" },
+  { href: "/admin/deleted", label: "ลบแล้ว (Deleted)", adminOnly: true },
+  { href: "/admin/settings", label: "ตั้งค่าค่าย (Settings)" },
 ];
 
 export function AdminShell({ children }: Props) {
@@ -70,7 +72,7 @@ export function AdminShell({ children }: Props) {
           <span className="adm-nav__tag">ADMIN</span>
         </Link>
         <nav className="adm-nav__links" aria-label="เมนูผู้ดูแลระบบ">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => !item.adminOnly || session?.user?.role === "admin").map((item) => {
             const active =
               item.href === "/admin"
                 ? pathname === "/admin"

@@ -11,6 +11,29 @@ const TZ = 'Asia/Bangkok';
 const ID_PREFIX = 'LJ';
 const MAIN_BASE = ['เลขที่', 'อีเมล', 'ชื่อบัญชี Google', 'ส่งครั้งแรก', 'แก้ไขล่าสุด'];
 const HEALTH_BASE = ['เลขที่', 'อีเมล', 'แก้ไขล่าสุด'];
+const USERS_TAB = 'ผู้ใช้';
+const DELETED_TAB = 'ลบแล้ว';
+const HEALTH_DELETED_TAB = 'สุขภาพ (ลบแล้ว)';
+const LOG_TAB = 'ประวัติการแก้ไข';
+const DELETED_FOLDER = 'ลบแล้ว';
+const USERS_BASE = ['รหัสผู้ใช้', 'อีเมล', 'ชื่อ', 'บทบาท', 'เข้าครั้งแรก', 'เข้าล่าสุด'];
+const LOG_BASE = ['เวลา', 'ผู้ทำ', 'บทบาท', 'การกระทำ', 'เลขที่', 'รายละเอียด'];
+const COL = {
+  status: 'ระบบ: สถานะ',
+  score: 'ระบบ: คะแนน',
+  notes: 'ระบบ: ความเห็นผู้คัดเลือก',
+  rank: 'ระบบ: ลำดับสำรอง',
+  answer: 'ระบบ: ตอบรับสิทธิ์',
+  answerAt: 'ระบบ: ตอบรับเมื่อ',
+  confirmBy: 'ระบบ: ยืนยันภายใน',
+  deletedAt: 'ระบบ: ลบเมื่อ',
+  deletedBy: 'ระบบ: ลบโดย',
+};
+const STATUS_TEXT = { pending: 'รอตรวจ', reviewing: 'กำลังพิจารณา', accepted: 'ผ่านการคัดเลือก', waitlist: 'สำรอง', rejected: 'ไม่ผ่านการคัดเลือก' };
+const ANSWER_TEXT = { confirmed: 'ยืนยันสิทธิ์', declined: 'สละสิทธิ์' };
+const ROLES = ['applicant', 'reader', 'selector', 'admin'];
+const STAFF = ['reader', 'selector', 'admin'];
+const DEFAULT_SETTINGS = { open: true, closeAt: '', announce: false, confirmBy: '' };
 
 /** กด Run ฟังก์ชันนี้ครั้งแรกครั้งเดียว: ขอสิทธิ์ สร้างแท็บ สร้างโฟลเดอร์รูป และสร้างรหัสลับ */
 function setup() {
@@ -19,6 +42,10 @@ function setup() {
   const book = SpreadsheetApp.getActive();
   tab_(book, MAIN_TAB, MAIN_BASE);
   tab_(healthBook_(book), HEALTH_TAB, HEALTH_BASE);
+  tab_(book, USERS_TAB, USERS_BASE);
+  tab_(book, DELETED_TAB, MAIN_BASE);
+  tab_(healthBook_(book), HEALTH_DELETED_TAB, HEALTH_BASE);
+  tab_(book, LOG_TAB, LOG_BASE);
   folder_();
   Logger.log('APPS_SCRIPT_SECRET = ' + props.getProperty('SECRET'));
 }
@@ -35,6 +62,9 @@ function doPost(e) {
     if (!secret || req.secret !== secret) res = { ok: false, error: 'forbidden' };
     else if (req.action === 'status') res = status_(String(req.email));
     else if (req.action === 'submit') res = submit_(req);
+    else if (req.action === 'confirm') res = confirm_(req);
+    else if (req.action === 'login') res = login_(req);
+    else if (ADMIN_ACTIONS[req.action]) res = admin_(req);
     else res = { ok: false, error: 'unknown_action' };
   } catch (err) {
     res = { ok: false, error: String((err && err.message) || err) };
@@ -45,10 +75,16 @@ function doPost(e) {
 function status_(email) {
   const sheet = tab_(SpreadsheetApp.getActive(), MAIN_TAB, MAIN_BASE);
   const row = findRow_(sheet, email);
-  if (!row) return { ok: true, submitted: false };
+  const settings = settings_();
+  const open = isOpen_(settings);
+  if (!row) return { ok: true, submitted: false, open: open, closeAt: settings.closeAt, canEdit: open };
   const head = header_(sheet);
   const values = sheet.getRange(row, 1, 1, head.length).getDisplayValues()[0];
-  return { ok: true, submitted: true, id: values[head.indexOf('เลขที่')], at: values[head.indexOf('แก้ไขล่าสุด')] };
+  const record = toObject_(head, values);
+  return {
+    ok: true, submitted: true, id: values[head.indexOf('เลขที่')], at: values[head.indexOf('แก้ไขล่าสุด')],
+    open: open, closeAt: settings.closeAt, canEdit: open && !decided_(statusOf_(record)), result: result_(record, settings),
+  };
 }
 
 /** ส่งซ้ำด้วยอีเมลเดิม = แทนที่ฉบับเดิม เลขที่ใบสมัครคงเดิม */
@@ -62,6 +98,9 @@ function submit_(req) {
     const head = header_(main);
     let row = findRow_(main, req.email);
     const existed = row > 0;
+    if (!isOpen_(settings_())) fail_('closed');
+    const before = existed ? readRow_(main, row) : {};
+    if (existed && decided_(statusOf_(before))) fail_('locked');
     let id;
     let first;
     if (existed) {
@@ -86,6 +125,8 @@ function submit_(req) {
       health.forEach(function (f) { h[f.label] = f.value; });
       writeRow_(sheet, findRow_(sheet, req.email) || sheet.getLastRow() + 1, h);
     }
+    const changed = Object.keys(record).filter(function (k) { return MAIN_BASE.indexOf(k) < 0 && (before[k] || '') !== String(record[k] || ''); });
+    log_({ email: req.email, role: 'applicant' }, existed ? 'ส่งฉบับแก้ไข' : 'ส่งใบสมัคร', id, existed && changed.length ? 'ช่องที่เปลี่ยน: ' + changed.join(', ') : '');
     SpreadsheetApp.flush();
     return { ok: true, id: id, at: now, updated: existed };
   } finally {
@@ -195,4 +236,472 @@ function savePhoto_(id, base64) {
   while (old.hasNext()) old.next().setTrashed(true);
   const blob = Utilities.newBlob(Utilities.base64Decode(base64), 'image/jpeg', id + '.jpg');
   return folder.createFile(blob).getUrl();
+}
+
+function fail_(code) {
+  throw new Error(code);
+}
+
+function now_() {
+  return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
+}
+
+function today_() {
+  return now_().slice(0, 10);
+}
+
+function locked_(run) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const out = run();
+    SpreadsheetApp.flush();
+    return out;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function main_() {
+  return tab_(SpreadsheetApp.getActive(), MAIN_TAB, MAIN_BASE);
+}
+
+function toObject_(head, values) {
+  const out = {};
+  head.forEach(function (k, i) { if (k && !(k in out)) out[k] = values[i]; });
+  return out;
+}
+
+function readRow_(sheet, row) {
+  const head = header_(sheet);
+  return toObject_(head, sheet.getRange(row, 1, 1, head.length).getDisplayValues()[0]);
+}
+
+function readAll_(sheet) {
+  const last = sheet.getLastRow();
+  if (last < 2) return [];
+  const head = header_(sheet);
+  return sheet.getRange(2, 1, last - 1, head.length).getDisplayValues().map(function (values, i) {
+    return { row: i + 2, data: toObject_(head, values) };
+  });
+}
+
+function applicants_(sheet) {
+  return readAll_(sheet).filter(function (r) { return r.data['เลขที่']; });
+}
+
+function findBy_(sheet, column, value) {
+  if (!value) return 0;
+  const hit = readAll_(sheet).filter(function (r) { return r.data[column] === value; })[0];
+  return hit ? hit.row : 0;
+}
+
+function needRow_(sheet, id) {
+  return findBy_(sheet, 'เลขที่', String(id || '')) || fail_('not_found');
+}
+
+function pick_(data, columns) {
+  const out = {};
+  columns.forEach(function (k) { out[k] = data[k] || ''; });
+  return out;
+}
+
+function statusOf_(record) {
+  const text = record[COL.status] || '';
+  return Object.keys(STATUS_TEXT).filter(function (k) { return STATUS_TEXT[k] === text || k === text; })[0] || 'pending';
+}
+
+function answerOf_(record) {
+  const text = record[COL.answer] || '';
+  return Object.keys(ANSWER_TEXT).filter(function (k) { return ANSWER_TEXT[k] === text; })[0] || '';
+}
+
+function decided_(status) {
+  return status === 'accepted' || status === 'waitlist' || status === 'rejected';
+}
+
+function log_(actor, action, target, detail) {
+  logs_(actor, [{ action: action, target: target, detail: detail }]);
+}
+
+function logs_(actor, entries) {
+  if (!entries.length) return;
+  const sheet = tab_(SpreadsheetApp.getActive(), LOG_TAB, LOG_BASE);
+  const at = now_();
+  entries.forEach(function (e) {
+    writeRow_(sheet, sheet.getLastRow() + 1, {
+      'เวลา': at, 'ผู้ทำ': actor.email, 'บทบาท': actor.role, 'การกระทำ': e.action, 'เลขที่': e.target || '', 'รายละเอียด': e.detail || '',
+    });
+  });
+}
+
+function settings_() {
+  const saved = JSON.parse(PropertiesService.getScriptProperties().getProperty('SETTINGS') || '{}');
+  const out = {};
+  Object.keys(DEFAULT_SETTINGS).forEach(function (k) { out[k] = k in saved ? saved[k] : DEFAULT_SETTINGS[k]; });
+  return out;
+}
+
+function isOpen_(settings) {
+  return settings.open && (!settings.closeAt || today_() <= settings.closeAt);
+}
+
+function deadline_(record, settings) {
+  const own = record[COL.confirmBy] || '';
+  if (!own) return settings.confirmBy;
+  return settings.confirmBy > own ? settings.confirmBy : own;
+}
+
+function result_(record, settings) {
+  if (!settings.announce) return null;
+  const status = statusOf_(record);
+  if (!decided_(status)) return { status: 'pending' };
+  if (status === 'waitlist') return { status: status, waitlistRank: Number(record[COL.rank]) || null };
+  if (status === 'rejected') return { status: status };
+  const by = deadline_(record, settings);
+  const answer = answerOf_(record);
+  return { status: status, answer: answer, answerAt: record[COL.answerAt] || '', confirmBy: by, canAnswer: answer !== 'declined' && (!by || today_() <= by) };
+}
+
+function confirm_(req) {
+  return locked_(function () {
+    if (Object.keys(ANSWER_TEXT).indexOf(req.answer) < 0) fail_('bad_request');
+    const settings = settings_();
+    const sheet = main_();
+    const row = findRow_(sheet, String(req.email));
+    if (!row) fail_('not_found');
+    const record = readRow_(sheet, row);
+    const result = result_(record, settings);
+    if (!result || result.status !== 'accepted') fail_('not_accepted');
+    if (result.answer !== req.answer) {
+      if (result.answer === 'declined') fail_('already_declined');
+      if (!result.canAnswer) fail_('confirm_closed');
+      const patch = {};
+      patch[COL.answer] = ANSWER_TEXT[req.answer];
+      patch[COL.answerAt] = now_();
+      writeRow_(sheet, row, patch);
+      log_({ email: req.email, role: 'applicant' }, ANSWER_TEXT[req.answer], record['เลขที่'], '');
+    }
+    return { ok: true, result: result_(readRow_(sheet, row), settings) };
+  });
+}
+
+function users_() {
+  return tab_(SpreadsheetApp.getActive(), USERS_TAB, USERS_BASE);
+}
+
+function saveUser_(user, login) {
+  return locked_(function () {
+    const sheet = users_();
+    const email = String(user.email);
+    const row = findRow_(sheet, email);
+    const now = now_();
+    if (row) {
+      if (login) writeRow_(sheet, row, { 'ชื่อ': user.name || '', 'เข้าล่าสุด': now });
+    } else {
+      writeRow_(sheet, sheet.getLastRow() + 1, {
+        'รหัสผู้ใช้': 'usr-' + Utilities.getUuid().slice(0, 8), 'อีเมล': email, 'ชื่อ': user.name || '', 'บทบาท': 'applicant', 'เข้าครั้งแรก': now, 'เข้าล่าสุด': now,
+      });
+    }
+    return readRow_(sheet, row || findRow_(sheet, email));
+  });
+}
+
+function login_(req) {
+  saveUser_(req.user, true);
+  return { ok: true };
+}
+
+function toUser_(data, owners) {
+  const owner = owners.indexOf(data['อีเมล']) >= 0;
+  const role = ROLES.indexOf(data['บทบาท']) >= 0 ? data['บทบาท'] : 'applicant';
+  return {
+    id: data['รหัสผู้ใช้'], email: data['อีเมล'], name: data['ชื่อ'], role: owner ? 'admin' : role,
+    createdAt: data['เข้าครั้งแรก'], lastLoginAt: data['เข้าล่าสุด'], owner: owner,
+  };
+}
+
+const ADMIN_ACTIONS = {
+  'admin.me': { roles: ROLES, run: function (req, actor) { return { user: actor }; } },
+  'admin.list': { roles: STAFF, run: adminList_ },
+  'admin.get': { roles: STAFF, run: adminGet_ },
+  'admin.history': { roles: STAFF, run: adminHistory_ },
+  'admin.photo': { roles: STAFF, run: adminPhoto_ },
+  'admin.review': { roles: ['selector', 'admin'], write: true, run: adminReview_ },
+  'admin.status': { roles: ['admin'], write: true, run: adminStatus_ },
+  'admin.promote': { roles: ['admin'], write: true, run: adminPromote_ },
+  'admin.values': { roles: ['admin'], write: true, run: adminValues_ },
+  'admin.delete': { roles: ['admin'], write: true, run: adminDelete_ },
+  'admin.deleted': { roles: ['admin'], run: adminDeleted_ },
+  'admin.users': { roles: ['admin'], run: adminUsers_ },
+  'admin.role': { roles: ['admin'], write: true, run: adminRole_ },
+  'admin.settings': { roles: STAFF, run: function () { return { settings: settings_() }; } },
+  'admin.saveSettings': { roles: ['admin'], write: true, run: adminSaveSettings_ },
+};
+
+function admin_(req) {
+  const rule = ADMIN_ACTIONS[req.action];
+  const owners = req.owners || [];
+  if (!req.actor || !req.actor.email) fail_('signed_out');
+  const sheet = users_();
+  const row = findRow_(sheet, req.actor.email);
+  const actor = toUser_(row ? readRow_(sheet, row) : saveUser_(req.actor, true), owners);
+  if (rule.roles.indexOf(actor.role) < 0) fail_('no_permission');
+  const out = rule.write ? locked_(function () { return rule.run(req, actor); }) : rule.run(req, actor);
+  out.ok = true;
+  return out;
+}
+
+function systemColumns_() {
+  return MAIN_BASE.concat(Object.keys(COL).map(function (k) { return COL[k]; }));
+}
+
+function adminList_(req) {
+  const columns = systemColumns_().concat(req.columns || []);
+  return { rows: applicants_(main_()).map(function (r) { return pick_(r.data, columns); }) };
+}
+
+function adminDeleted_(req) {
+  const columns = systemColumns_().concat(req.columns || []);
+  const sheet = tab_(SpreadsheetApp.getActive(), DELETED_TAB, MAIN_BASE);
+  return { rows: applicants_(sheet).map(function (r) { return pick_(r.data, columns); }).reverse() };
+}
+
+function one_(id) {
+  const sheet = main_();
+  const data = readRow_(sheet, needRow_(sheet, id));
+  const health = tab_(healthBook_(SpreadsheetApp.getActive()), HEALTH_TAB, HEALTH_BASE);
+  const row = findBy_(health, 'เลขที่', id);
+  if (row) {
+    const extra = readRow_(health, row);
+    Object.keys(extra).forEach(function (k) { if (HEALTH_BASE.indexOf(k) < 0) data[k] = extra[k]; });
+  }
+  return data;
+}
+
+function adminGet_(req) {
+  const columns = systemColumns_().concat(req.columns || []);
+  return {
+    row: one_(String(req.id)),
+    peers: applicants_(main_()).map(function (r) { return pick_(r.data, columns); }),
+  };
+}
+
+function adminHistory_(req) {
+  const sheet = tab_(SpreadsheetApp.getActive(), LOG_TAB, LOG_BASE);
+  const items = readAll_(sheet).filter(function (r) { return r.data['เลขที่'] === String(req.id); }).reverse().slice(0, 100);
+  return {
+    items: items.map(function (r) {
+      const d = r.data;
+      return { at: d['เวลา'], actor: d['ผู้ทำ'], role: d['บทบาท'], action: d['การกระทำ'], detail: d['รายละเอียด'] };
+    }),
+  };
+}
+
+function adminPhoto_(req) {
+  const id = String(req.id);
+  needRow_(main_(), id);
+  const files = folder_().getFilesByName(id + '.jpg');
+  if (!files.hasNext()) fail_('no_photo');
+  return { data: Utilities.base64Encode(files.next().getBlob().getBytes()) };
+}
+
+function adminReview_(req, actor) {
+  const sheet = main_();
+  const row = needRow_(sheet, req.id);
+  const before = readRow_(sheet, row);
+  const patch = {};
+  const notes = [];
+  if ('score' in req) {
+    patch[COL.score] = req.score === null ? '' : String(req.score);
+    if ((before[COL.score] || '') !== patch[COL.score]) notes.push('คะแนน: ' + (before[COL.score] || '-') + ' → ' + (patch[COL.score] || '-'));
+  }
+  if ('notes' in req) {
+    patch[COL.notes] = String(req.notes);
+    if ((before[COL.notes] || '') !== patch[COL.notes]) notes.push('แก้ความเห็นผู้คัดเลือก');
+  }
+  if (notes.length) {
+    writeRow_(sheet, row, patch);
+    log_(actor, 'ให้คะแนน', req.id, notes.join('\n'));
+  }
+  return { row: one_(req.id) };
+}
+
+function waiting_(sheet) {
+  return applicants_(sheet)
+    .filter(function (r) { return statusOf_(r.data) === 'waitlist'; })
+    .sort(function (a, b) {
+      return (Number(a.data[COL.rank]) || 1e9) - (Number(b.data[COL.rank]) || 1e9) || a.data['เลขที่'].localeCompare(b.data['เลขที่']);
+    });
+}
+
+function rerank_(sheet, queue, actor, skip) {
+  const entries = [];
+  queue.forEach(function (r, i) {
+    const rank = String(i + 1);
+    const old = r.data[COL.rank] || '';
+    if (old === rank) return;
+    const patch = {};
+    patch[COL.rank] = rank;
+    writeRow_(sheet, r.row, patch);
+    if (r.data['เลขที่'] !== skip) entries.push({ action: 'เลื่อนลำดับสำรอง', target: r.data['เลขที่'], detail: (old || '-') + ' → ' + rank });
+  });
+  logs_(actor, entries);
+}
+
+function setStatus_(id, next, rank, confirmBy, actor, action) {
+  const sheet = main_();
+  const row = needRow_(sheet, id);
+  const before = readRow_(sheet, row);
+  const old = statusOf_(before);
+  const oldRank = before[COL.rank] || '';
+  const queue = waiting_(sheet).filter(function (r) { return r.data['เลขที่'] !== id; });
+  const patch = {};
+  patch[COL.status] = STATUS_TEXT[next];
+  if (old !== next) {
+    patch[COL.answer] = '';
+    patch[COL.answerAt] = '';
+    patch[COL.confirmBy] = confirmBy || '';
+  }
+  if (next !== 'waitlist') patch[COL.rank] = '';
+  writeRow_(sheet, row, patch);
+  let position = 0;
+  if (next === 'waitlist') {
+    position = Math.min(Math.max(rank || Number(oldRank) || queue.length + 1, 1), queue.length + 1);
+    queue.splice(position - 1, 0, { row: row, data: readRow_(sheet, row) });
+  }
+  const text = [];
+  if (old !== next) text.push(STATUS_TEXT[old] + ' → ' + STATUS_TEXT[next]);
+  if (position && String(position) !== oldRank) text.push('ลำดับสำรอง: ' + (oldRank || '-') + ' → ' + position);
+  if (old !== next && confirmBy) text.push('ยืนยันภายใน ' + confirmBy);
+  if (text.length) log_(actor, action || 'เปลี่ยนสถานะ', id, text.join('\n'));
+  rerank_(sheet, queue, actor, id);
+}
+
+function adminStatus_(req, actor) {
+  if (Object.keys(STATUS_TEXT).indexOf(req.status) < 0) fail_('bad_request');
+  setStatus_(String(req.id), req.status, Number(req.rank) || 0, '', actor);
+  return { row: one_(req.id) };
+}
+
+function adminPromote_(req, actor) {
+  const first = waiting_(main_())[0];
+  if (!first) fail_('waitlist_empty');
+  const by = req.confirmBy || '';
+  const global = settings_().confirmBy;
+  const today = today_();
+  if (by && by < today) fail_('deadline_past');
+  if (global && global < today && !by) fail_('deadline_required');
+  const id = first.data['เลขที่'];
+  setStatus_(id, 'accepted', 0, by, actor, 'เรียกตัวสำรอง');
+  return { row: one_(id) };
+}
+
+function adminValues_(req, actor) {
+  const id = String(req.id);
+  const sheet = main_();
+  const row = needRow_(sheet, id);
+  const before = one_(id);
+  const now = now_();
+  const plain = {};
+  const health = {};
+  const notes = [];
+  req.fields.forEach(function (f) {
+    const old = before[f.label] || '';
+    if (old === f.value) return;
+    (f.sensitive ? health : plain)[f.label] = f.value;
+    notes.push(f.sensitive ? f.label + ': แก้ข้อมูลสุขภาพ (ไม่บันทึกค่าไว้ในประวัติ)' : f.label + ': ' + short_(old) + ' → ' + short_(f.value));
+  });
+  if (notes.length) {
+    plain['แก้ไขล่าสุด'] = now;
+    writeRow_(sheet, row, plain);
+    if (Object.keys(health).length) {
+      const other = tab_(healthBook_(SpreadsheetApp.getActive()), HEALTH_TAB, HEALTH_BASE);
+      health['เลขที่'] = id;
+      health['อีเมล'] = before['อีเมล'];
+      health['แก้ไขล่าสุด'] = now;
+      writeRow_(other, findBy_(other, 'เลขที่', id) || other.getLastRow() + 1, health);
+    }
+    log_(actor, 'แก้ไขคำตอบ', id, notes.join('\n'));
+  }
+  return { row: one_(id) };
+}
+
+function short_(text) {
+  const s = String(text || '-');
+  return s.length > 120 ? s.slice(0, 120) + '…' : s;
+}
+
+function archive_(from, to, row, extra) {
+  const data = readRow_(from, row);
+  Object.keys(extra).forEach(function (k) { data[k] = extra[k]; });
+  writeRow_(to, to.getLastRow() + 1, data);
+  SpreadsheetApp.flush();
+  from.deleteRow(row);
+}
+
+function adminDelete_(req, actor) {
+  const id = String(req.id);
+  const book = SpreadsheetApp.getActive();
+  const sheet = main_();
+  const row = needRow_(sheet, id);
+  const extra = {};
+  extra[COL.deletedAt] = now_();
+  extra[COL.deletedBy] = actor.email;
+
+  const files = folder_().getFilesByName(id + '.jpg');
+  let photos = 0;
+  while (files.hasNext()) {
+    files.next().moveTo(deletedFolder_());
+    photos++;
+  }
+  const health = tab_(healthBook_(book), HEALTH_TAB, HEALTH_BASE);
+  const healthRow = findBy_(health, 'เลขที่', id);
+  if (healthRow) archive_(health, tab_(healthBook_(book), HEALTH_DELETED_TAB, HEALTH_BASE), healthRow, extra);
+  archive_(sheet, tab_(book, DELETED_TAB, MAIN_BASE), row, extra);
+  log_(actor, 'ลบใบสมัคร', id, 'ย้ายไปแท็บ "' + DELETED_TAB + '"' + (photos ? ' พร้อมรูปถ่าย' : ''));
+  rerank_(sheet, waiting_(sheet), actor, id);
+  return {};
+}
+
+function deletedFolder_() {
+  const parent = folder_();
+  const found = parent.getFoldersByName(DELETED_FOLDER);
+  return found.hasNext() ? found.next() : parent.createFolder(DELETED_FOLDER);
+}
+
+function adminUsers_(req) {
+  return {
+    users: readAll_(users_()).filter(function (r) { return r.data['อีเมล']; }).map(function (r) { return toUser_(r.data, req.owners || []); }),
+  };
+}
+
+function adminRole_(req, actor) {
+  if (ROLES.indexOf(req.role) < 0) fail_('bad_request');
+  const sheet = users_();
+  const row = findBy_(sheet, 'รหัสผู้ใช้', String(req.id)) || fail_('not_found');
+  const user = toUser_(readRow_(sheet, row), req.owners || []);
+  if (user.email === actor.email) fail_('own_role');
+  if (user.owner) fail_('owner_role');
+  if (user.role !== req.role) {
+    writeRow_(sheet, row, { 'บทบาท': req.role });
+    log_(actor, 'เปลี่ยนบทบาทผู้ใช้', '', user.email + ': ' + user.role + ' → ' + req.role);
+  }
+  return { user: toUser_(readRow_(sheet, row), req.owners || []) };
+}
+
+function adminSaveSettings_(req, actor) {
+  const old = settings_();
+  const next = {};
+  const notes = [];
+  Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
+    next[k] = req.settings && k in req.settings ? req.settings[k] : old[k];
+    if (typeof next[k] !== typeof DEFAULT_SETTINGS[k]) fail_('bad_request');
+    if (next[k] !== old[k]) notes.push(k + ': ' + (old[k] === '' ? '-' : old[k]) + ' → ' + (next[k] === '' ? '-' : next[k]));
+  });
+  if (notes.length) {
+    PropertiesService.getScriptProperties().setProperty('SETTINGS', JSON.stringify(next));
+    log_(actor, 'แก้ตั้งค่าค่าย', '', notes.join('\n'));
+  }
+  return { settings: next };
 }

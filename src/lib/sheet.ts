@@ -1,4 +1,5 @@
 import { consents, display, isVisible, steps, validate, type Values } from "@/form";
+import type { ApplyResult, ApplyRules } from "./apply";
 import type { User } from "./auth";
 
 /*
@@ -11,9 +12,15 @@ const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
 
 export const sheetReady = () => Boolean(process.env.APPS_SCRIPT_URL && process.env.APPS_SCRIPT_SECRET);
 
+export class SheetError extends Error {
+  constructor(readonly code: string) {
+    super(`Apps Script: ${code}`);
+  }
+}
+
 type Reply = { ok: boolean; error?: string; [k: string]: unknown };
 
-async function call(body: object): Promise<Reply> {
+export async function call(body: object): Promise<Reply> {
   // Apps Script ตอบ POST ด้วยการ redirect ไปหน้าผลลัพธ์ fetch ตามไปให้เอง
   const res = await fetch(process.env.APPS_SCRIPT_URL!, {
     method: "POST",
@@ -30,15 +37,22 @@ async function call(body: object): Promise<Reply> {
   } catch {
     throw new Error(`Apps Script ตอบไม่ใช่ JSON (HTTP ${res.status}) ตรวจว่า deploy เป็น Web app ที่ทุกคนเข้าถึงได้`);
   }
-  if (!reply.ok) throw new Error(`Apps Script: ${reply.error}`);
+  if (!reply.ok) throw new SheetError(String(reply.error));
   return reply;
 }
 
-export type Status = { submitted: false } | { submitted: true; id: string; at: string };
+export type Status = ApplyRules & ({ submitted: false } | { submitted: true; id: string; at: string });
+
+const rules = (r: Reply): ApplyRules => ({
+  open: r.open !== false,
+  closeAt: String(r.closeAt ?? ""),
+  canEdit: r.canEdit !== false,
+  result: (r.result as ApplyResult | null | undefined) ?? null,
+});
 
 export async function status(user: User): Promise<Status> {
   const r = await call({ action: "status", email: user.email });
-  return r.submitted ? { submitted: true, id: String(r.id), at: String(r.at) } : { submitted: false };
+  return { ...rules(r), ...(r.submitted ? { submitted: true, id: String(r.id), at: String(r.at) } : { submitted: false }) };
 }
 
 export type Problem = { field: string; message: string };
@@ -94,4 +108,13 @@ export function prepare(input: unknown): { problem: Problem } | { payload: objec
 export async function submit(user: User, payload: object) {
   const r = await call({ action: "submit", email: user.email, name: user.name, ...payload });
   return { id: String(r.id), at: String(r.at), updated: !!r.updated };
+}
+
+export async function answer(user: User, decision: "confirmed" | "declined") {
+  const r = await call({ action: "confirm", email: user.email, answer: decision });
+  return { result: r.result as ApplyResult };
+}
+
+export async function recordLogin(user: User) {
+  await call({ action: "login", user });
 }

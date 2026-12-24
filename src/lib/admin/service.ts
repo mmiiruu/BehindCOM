@@ -6,6 +6,8 @@ import type {
   ApplicantQuery,
   ApplicantRecord,
   ApplicationStatus,
+  AuditEntry,
+  CampSettings,
   DashboardStats,
   UserRole,
 } from "./types";
@@ -45,6 +47,8 @@ export const liveAdminService: AdminApiService = {
     if (query.search) params.set("search", query.search);
     if (query.status && query.status !== "all") params.set("status", query.status);
     if (query.grade && query.grade !== "all") params.set("grade", query.grade);
+    if (query.province && query.province !== "all") params.set("province", query.province);
+    if (query.duplicatesOnly) params.set("duplicates", "1");
     if (query.sort) params.set("sort", query.sort);
     const qs = params.toString();
     return apiJson<{ items: ApplicantRecord[]; total: number }>(`/api/admin/applicants${qs ? `?${qs}` : ""}`);
@@ -61,10 +65,10 @@ export const liveAdminService: AdminApiService = {
     });
   },
 
-  updateApplicantStatus(id: string, status: ApplicationStatus) {
+  updateApplicantStatus(id: string, status: ApplicationStatus, waitlistRank?: number) {
     return apiJson<ApplicantRecord>(`/api/admin/applicants/${encodeURIComponent(id)}/status`, {
       method: "PATCH",
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, waitlistRank }),
     });
   },
 
@@ -77,6 +81,32 @@ export const liveAdminService: AdminApiService = {
 
   async deleteApplicant(id: string) {
     await apiJson(`/api/admin/applicants/${encodeURIComponent(id)}`, { method: "DELETE" });
+  },
+
+  listDeleted() {
+    return apiJson<ApplicantRecord[]>("/api/admin/deleted");
+  },
+
+  getHistory(id: string) {
+    return apiJson<AuditEntry[]>(`/api/admin/applicants/${encodeURIComponent(id)}/history`);
+  },
+
+  promoteWaitlist(confirmBy: string) {
+    return apiJson<ApplicantRecord>("/api/admin/waitlist/promote", {
+      method: "POST",
+      body: JSON.stringify({ confirmBy }),
+    });
+  },
+
+  getSettings() {
+    return apiJson<CampSettings>("/api/admin/settings");
+  },
+
+  updateSettings(patch: Partial<CampSettings>) {
+    return apiJson<CampSettings>("/api/admin/settings", {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
   },
 
   listUsers() {

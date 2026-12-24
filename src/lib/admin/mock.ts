@@ -5,9 +5,12 @@ import type {
   ApplicantQuery,
   ApplicantRecord,
   ApplicationStatus,
+  AuditEntry,
+  CampSettings,
   DashboardStats,
   UserRole,
 } from "./types";
+import { withDuplicates } from "./records";
 
 /**
  * ข้อมูลจำลอง (Mock Data) สำหรับพัฒนาและทดสอบหน้า Admin UI
@@ -254,6 +257,24 @@ export function getMockPreviewRole(): UserRole {
   return mockCurrentRole;
 }
 
+let mockDeleted: ApplicantRecord[] = [];
+const mockHistory: (AuditEntry & { id: string })[] = [];
+let mockSettings: CampSettings = { open: true, closeAt: "2027-01-24", announce: false, confirmBy: "2027-02-05" };
+
+const mockNow = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 19).replace("T", " ");
+
+const mockLog = (id: string, action: string, detail = "") =>
+  mockHistory.unshift({ id, at: mockNow(), actor: `preview.${mockCurrentRole}@ku.th`, role: mockCurrentRole, action, detail });
+
+const mockWaiting = () =>
+  mockApplicants.filter((a) => a.status === "waitlist").sort((a, b) => (a.waitlistRank ?? 1e9) - (b.waitlistRank ?? 1e9));
+
+const mockRerank = (queue: ApplicantRecord[]) => {
+  const ranks = new Map(queue.map((a, i) => [a.id, i + 1]));
+  mockApplicants = mockApplicants.map((a) => ({ ...a, waitlistRank: ranks.get(a.id) ?? null }));
+};
+mockRerank(mockWaiting());
+
 const delay = (ms = 180) => new Promise((r) => setTimeout(r, ms));
 
 export const mockAdminService: AdminApiService = {
@@ -315,9 +336,11 @@ export const mockAdminService: AdminApiService = {
   async listApplicants(query: ApplicantQuery = {}) {
     await delay();
     const q = (query.search ?? "").trim().toLowerCase();
-    let items = mockApplicants.filter((a) => {
+    let items = withDuplicates(mockApplicants).filter((a) => {
       if (query.status && query.status !== "all" && a.status !== query.status) return false;
       if (query.grade && query.grade !== "all" && a.values.grade !== query.grade) return false;
+      if (query.province && query.province !== "all" && a.values.province !== query.province) return false;
+      if (query.duplicatesOnly && !a.duplicates?.length) return false;
       if (!q) return true;
       const hay = [
         a.id,
@@ -336,6 +359,7 @@ export const mockAdminService: AdminApiService = {
     items = [...items].sort((a, b) => {
       if (sort === "oldest") return a.submittedAt.localeCompare(b.submittedAt);
       if (sort === "id_asc") return a.id.localeCompare(b.id);
+      if (sort === "rank_asc") return (a.waitlistRank ?? 1e9) - (b.waitlistRank ?? 1e9);
       if (sort === "score_desc") return (b.score ?? -1) - (a.score ?? -1);
       if (sort === "score_asc") return (a.score ?? 999) - (b.score ?? 999);
       return b.submittedAt.localeCompare(a.submittedAt);
@@ -346,7 +370,7 @@ export const mockAdminService: AdminApiService = {
 
   async getApplicant(id: string) {
     await delay();
-    return mockApplicants.find((a) => a.id === id) ?? null;
+    return withDuplicates(mockApplicants).find((a) => a.id === id) ?? null;
   },
 
   async updateApplicantReview(id: string, patch: { score?: number | null; reviewerNotes?: string }) {
@@ -358,14 +382,20 @@ export const mockAdminService: AdminApiService = {
       ...(patch.score !== undefined ? { score: patch.score } : {}),
       ...(patch.reviewerNotes !== undefined ? { reviewerNotes: patch.reviewerNotes } : {}),
     };
+    mockLog(id, "ให้คะแนน");
     return mockApplicants[idx];
   },
 
-  async updateApplicantStatus(id: string, status: ApplicationStatus) {
+  async updateApplicantStatus(id: string, status: ApplicationStatus, waitlistRank?: number) {
     await delay();
     const idx = mockApplicants.findIndex((a) => a.id === id);
     if (idx < 0) throw new Error("ไม่พบใบสมัครที่ต้องการอัปเดต");
+    const queue = mockWaiting().filter((a) => a.id !== id);
+    const position = waitlistRank ?? mockApplicants[idx].waitlistRank ?? queue.length + 1;
     mockApplicants[idx] = { ...mockApplicants[idx], status };
+    if (status === "waitlist") queue.splice(position - 1, 0, mockApplicants[idx]);
+    mockRerank(queue);
+    mockLog(id, "เปลี่ยนสถานะ", status);
     return mockApplicants[idx];
   },
 
@@ -378,12 +408,47 @@ export const mockAdminService: AdminApiService = {
       values: { ...mockApplicants[idx].values, ...values },
       updatedAt: new Date().toISOString().slice(0, 19).replace("T", " "),
     };
+    mockLog(id, "แก้ไขคำตอบ", Object.keys(values).join(", "));
     return mockApplicants[idx];
   },
 
   async deleteApplicant(id: string) {
     await delay();
+    const gone = mockApplicants.find((a) => a.id === id);
+    if (gone) mockDeleted = [{ ...gone, deletedAt: mockNow(), deletedBy: `preview.${mockCurrentRole}@ku.th` }, ...mockDeleted];
     mockApplicants = mockApplicants.filter((a) => a.id !== id);
+    mockRerank(mockWaiting());
+  },
+
+  async listDeleted() {
+    await delay();
+    return mockDeleted;
+  },
+
+  async getHistory(id: string) {
+    await delay();
+    return mockHistory.filter((h) => h.id === id);
+  },
+
+  async promoteWaitlist(confirmBy: string) {
+    await delay();
+    const first = mockWaiting()[0];
+    if (!first) throw new Error("ไม่มีตัวสำรองเหลืออยู่");
+    mockApplicants = mockApplicants.map((a) => (a.id === first.id ? { ...a, status: "accepted", confirmBy } : a));
+    mockRerank(mockWaiting());
+    mockLog(first.id, "เรียกตัวสำรอง");
+    return mockApplicants.find((a) => a.id === first.id)!;
+  },
+
+  async getSettings() {
+    await delay();
+    return mockSettings;
+  },
+
+  async updateSettings(patch: Partial<CampSettings>) {
+    await delay();
+    mockSettings = { ...mockSettings, ...patch };
+    return mockSettings;
   },
 
   async listUsers() {

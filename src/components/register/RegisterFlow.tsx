@@ -8,6 +8,8 @@ import { consents, display, isVisible, MONTHS, privacyDetail, REVIEW_TITLE, step
 import { clearDraft, getDraft, serverDraft, setDraft, subscribe } from "./draft";
 import { FieldInput } from "./FieldInput";
 import { shrinkPhoto } from "./photo";
+import { Result } from "./Result";
+import type { ApplyRules } from "@/lib/apply";
 
 const TITLES = [...steps.map((s) => s.title), REVIEW_TITLE];
 const LAST = TITLES.length - 1;
@@ -51,6 +53,7 @@ export function RegisterFlow() {
   const [leaving, setLeaving] = useState(false);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
+  const [rules, setRules] = useState<ApplyRules>();
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
@@ -77,7 +80,10 @@ export function RegisterFlow() {
         fetch("/api/apply", { cache: "no-store" })
           .then((r) => (r.ok ? r.json() : null))
           .then((s) => {
-            if (!live || !s?.submitted) return;
+            if (!live || !s) return;
+            if (s.ready) setRules({ open: s.open, closeAt: s.closeAt, canEdit: s.canEdit, result: s.result });
+            if (s.ready && !s.submitted && getDraft().submitted) setDraft({ submitted: undefined, done: false });
+            if (!s.submitted) return;
             const now = getDraft();
             const fresh = !Object.values(now.values).some(Boolean);
             setDraft({ submitted: { id: s.id, at: s.at }, ...(fresh && { done: true }) });
@@ -97,7 +103,9 @@ export function RegisterFlow() {
     };
   }, []);
 
-  const view = !signedIn ? "login" : done ? "done" : "form";
+  const locked = !!draft.submitted && rules?.canEdit === false;
+  const closed = !draft.submitted && rules?.open === false;
+  const view = !signedIn ? "login" : done || locked ? "done" : "form";
   // ยิ่งกรอกไปไกล ภาพด้านซ้ายยิ่งสมบูรณ์
   const progress = view === "login" ? 0 : view === "done" ? 1 : (step + 1) / (LAST + 2);
 
@@ -228,6 +236,12 @@ export function RegisterFlow() {
         if (at >= 0) goTo(at);
         setErrors({ [body.field]: body.message });
         setSummary(body.message);
+      } else if (res.status === 403 && body.error === "closed") {
+        setSummary("ปิดรับสมัครแล้ว ส่งหรือแก้ใบสมัครไม่ได้");
+        setRules((r) => ({ closeAt: "", result: null, ...r, open: false, canEdit: false }));
+      } else if (res.status === 409) {
+        setSummary("พี่ๆ เริ่มพิจารณาใบสมัครนี้แล้ว จึงแก้ไขไม่ได้");
+        setRules((r) => ({ open: true, closeAt: "", result: null, ...r, canEdit: false }));
       } else if (res.status === 503) {
         setSummary("ตอนนี้ยังไม่เปิดรับใบสมัคร คำตอบยังอยู่ในแท็บนี้");
       } else {
@@ -321,6 +335,7 @@ export function RegisterFlow() {
             </div>
             <form className="panel" key={step} noValidate onSubmit={submit}>
               <h1 ref={heading} tabIndex={-1}>{TITLES[step]}</h1>
+              {closed && <p className="notice" role="status">ตอนนี้ปิดรับสมัครแล้ว ส่งใบสมัครไม่ได้</p>}
               {step < LAST ? (
                 <>
                   <p className="lead">{steps[step].intro}</p>
@@ -347,7 +362,7 @@ export function RegisterFlow() {
                 {step === LAST && incomplete >= 0 ? (
                   <button className="btn" type="button" onClick={() => goTo(incomplete)}>กลับไปกรอกให้ครบ</button>
                 ) : (
-                  <button className="btn" type="submit" disabled={sending} aria-busy={sending}>
+                  <button className="btn" type="submit" disabled={sending || (closed && step === LAST)} aria-busy={sending}>
                     {step < LAST ? "ถัดไป" : sending ? "กำลังส่ง" : draft.submitted ? "ส่งฉบับแก้ไข" : "ส่งใบสมัคร"}
                   </button>
                 )}
@@ -360,16 +375,17 @@ export function RegisterFlow() {
 
         {view === "done" && draft.submitted && (
           <div className="panel">
-            <h1 ref={heading} tabIndex={-1}>ส่งใบสมัครแล้ว</h1>
+            <h1 ref={heading} tabIndex={-1}>{rules?.result ? "ผลการคัดเลือก" : "ส่งใบสมัครแล้ว"}</h1>
+            {rules?.result && <Result result={rules.result} onChange={(result) => setRules({ ...rules, result })} />}
             <dl className="receipt">
               <div><dt>เลขที่ใบสมัคร</dt><dd>{draft.submitted.id}</dd></div>
               <div><dt>บันทึกล่าสุด</dt><dd>{when(draft.submitted.at)}</dd></div>
               <div><dt>บัญชี</dt><dd>{draft.email}</dd></div>
             </dl>
-            <p className="lead">ประกาศผลที่หน้านี้ เข้าสู่ระบบด้วยบัญชีเดิมแล้วจะเห็นผล</p>
-            <p className="small">ถ้าต้องแก้ ส่งใหม่ได้ก่อนปิดรับสมัคร ฉบับใหม่จะแทนฉบับเดิม</p>
+            {!rules?.result && <p className="lead">ประกาศผลที่หน้านี้ เข้าสู่ระบบด้วยบัญชีเดิมแล้วจะเห็นผล</p>}
+            <p className="small">{locked ? "ใบสมัครนี้แก้ไขไม่ได้แล้ว ถ้ามีข้อมูลผิดให้ติดต่อทีมงานค่าย" : "ถ้าต้องแก้ ส่งใหม่ได้ก่อนปิดรับสมัคร ฉบับใหม่จะแทนฉบับเดิม"}</p>
             <div className="actions">
-              <button className="btn btn--quiet" type="button" onClick={() => goTo(Object.values(values).some(Boolean) ? LAST : 0)}>แก้ไขใบสมัคร</button>
+              {!locked && <button className="btn btn--quiet" type="button" onClick={() => goTo(Object.values(values).some(Boolean) ? LAST : 0)}>แก้ไขใบสมัคร</button>}
               <Link className="btn" href="/">กลับหน้าแรก</Link>
             </div>
           </div>
