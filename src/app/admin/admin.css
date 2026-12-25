@@ -97,12 +97,10 @@ span.adm-iconbtn { opacity: 0.3; cursor: default; }
 .adm-table { width: 100%; border-collapse: collapse; text-align: start; }
 .adm-table th { padding: var(--space-xs) var(--space-md) var(--space-xs) 0; color: var(--color-soft); font-size: var(--text-sm); font-weight: 400; text-align: start; white-space: nowrap; }
 .adm-table td { padding: var(--space-sm) var(--space-md) var(--space-sm) 0; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
-.adm-table--people tbody tr { position: relative; }
+/* Safari ไม่ยึดตำแหน่งกับแถวตาราง ห้ามขยายพื้นที่ลิงก์ด้วย ::after เพราะจะคลุมทั้งหน้า แถวรับการกดเองใน ApplicantTable */
+.adm-table--people tbody tr { cursor: pointer; }
 .adm-table--people td:nth-child(n + 3) { white-space: nowrap; }
 .adm-rowlink { font-weight: 600; text-decoration: none; }
-.adm-rowlink::after { content: ""; position: absolute; inset: 0; }
-.adm-rowlink:focus-visible { outline: 0; }
-.adm-rowlink:focus-visible::after { outline: 2px solid var(--color-ink); outline-offset: -2px; border-radius: var(--space-2xs); }
 
 /* ใบสมัคร */
 .adm-crumb { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: var(--space-sm); color: var(--color-soft); font-size: var(--text-sm); }

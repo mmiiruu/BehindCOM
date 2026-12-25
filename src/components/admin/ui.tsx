@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import type { MouseEvent, ReactNode } from "react";
 import { MONTHS } from "@/form";
 import { STATUS_LABELS } from "@/lib/admin/permissions";
 import type { ApplicantRecord, ApplicationStatus } from "@/lib/admin/types";
@@ -95,6 +98,14 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 }
 
 export function ApplicantTable({ items, query = "" }: { items: ApplicantRecord[]; query?: string }) {
+  const router = useRouter();
+  // กดตรงไหนของแถวก็เปิดใบสมัคร ส่วนลิงก์ที่ชื่อใช้กับแป้นพิมพ์และการเปิดแท็บใหม่
+  const open = (e: MouseEvent, href: string) => {
+    if ((e.target as Element).closest("a") || getSelection()?.toString()) return;
+    if (e.metaKey || e.ctrlKey) window.open(href, "_blank", "noopener");
+    else router.push(href);
+  };
+
   return (
     <div className="adm-table-wrap">
       <table className="adm-table adm-table--people">
@@ -103,7 +114,7 @@ export function ApplicantTable({ items, query = "" }: { items: ApplicantRecord[]
         </thead>
         <tbody>
           {items.map((a) => (
-            <tr key={a.id}>
+            <tr key={a.id} onClick={(e) => open(e, `/admin/applicants/${a.id}${query}`)}>
               <td>
                 <Link className="adm-rowlink" href={`/admin/applicants/${a.id}${query}`}>{fullName(a)}</Link>
                 <div className="adm-sub">
