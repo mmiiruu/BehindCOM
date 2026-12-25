@@ -82,15 +82,13 @@ export type AdminSession = {
     name: string;
     role: UserRole;
   } | null;
-  isMock: boolean;
 };
 
 /**
  * สัญญาการเชื่อมต่อ API สำหรับระบบหลังบ้าน (Admin)
- * ฝั่ง Frontend เรียกผ่าน interface นี้เพื่อให้สลับระหว่าง Mock และ Live API ได้ทันที
+ * ฝั่ง Frontend เรียกผ่าน interface นี้
  */
 export interface AdminApiService {
-  readonly isMock: boolean;
   getSession(): Promise<AdminSession>;
   getDashboardStats(): Promise<DashboardStats>;
   listApplicants(query?: ApplicantQuery): Promise<{ items: ApplicantRecord[]; total: number }>;

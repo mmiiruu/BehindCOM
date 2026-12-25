@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 /*
  * ล็อกอินด้วย Google แบบ OAuth (authorization code + PKCE) ทำฝั่งเซิร์ฟเวอร์ทั้งหมด
  * ต้องตั้งค่า GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, AUTH_SECRET (ดู .env.example)
- * ถ้ายังไม่ได้ตั้ง หน้าสมัครจะใช้บัญชีสมมติแทน
+ * ถ้ายังไม่ได้ตั้ง กดเข้าสู่ระบบแล้วจะขึ้นว่ายังใช้ไม่ได้
  * ใช้ได้เฉพาะใน Route Handler อย่า import ไฟล์นี้จาก client component
  */
 

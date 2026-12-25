@@ -1,5 +1,4 @@
 import { ApiError } from "./cache";
-import { mockAdminService } from "./mock";
 import type {
   AdminApiService,
   AdminSession,
@@ -30,12 +29,8 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-/**
- * บริการเชื่อมต่อ Backend Admin APIs จริง (สำหรับเมื่อทีม Backend พัฒนา Route Handlers แล้ว)
- */
-export const liveAdminService: AdminApiService = {
-  isMock: false,
-
+/** เรียก API ของหลังบ้าน ข้อมูลทั้งหมดมาจาก Google Sheet จริง */
+export const adminService: AdminApiService = {
   getSession() {
     return apiJson<AdminSession>("/api/admin/me");
   },
@@ -127,9 +122,3 @@ export const liveAdminService: AdminApiService = {
     });
   },
 };
-
-/**
- * ใช้ Mock Service เป็นค่าเริ่มต้นจนกว่าจะเปิดใช้ Backend Admin APIs จริงผ่าน NEXT_PUBLIC_ADMIN_API_READY=true
- */
-export const adminService: AdminApiService =
-  process.env.NEXT_PUBLIC_ADMIN_API_READY === "true" ? liveAdminService : mockAdminService;

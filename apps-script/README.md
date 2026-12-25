@@ -52,7 +52,7 @@
 ### เปิดใช้ครั้งแรก
 
 1. วาง `Code.gs` ล่าสุดทับของเดิม รัน `setup` อีกครั้ง แล้ว **Deploy → Manage deployments → ✏️ → New version** (ข้อมูลเดิมและรหัสลับไม่เปลี่ยน)
-2. ใน Vercel เพิ่ม `ADMIN_EMAILS` = อีเมล Google ของผู้ดูแลชุดแรก คั่นด้วยจุลภาค และ `NEXT_PUBLIC_ADMIN_API_READY` = `true`
+2. ใน Vercel เพิ่ม `ADMIN_EMAILS` = อีเมล Google ของผู้ดูแลชุดแรก คั่นด้วยจุลภาค
 3. Redeploy แล้วเข้าสู่ระบบที่ `/register` จากนั้นเปิด `/admin`
 4. ให้ทีมงานเข้าสู่ระบบคนละครั้งก่อน แล้วตั้งบทบาทให้ที่ `/admin/users`
 

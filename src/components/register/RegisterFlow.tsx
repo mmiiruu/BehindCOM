@@ -5,7 +5,7 @@ import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormE
 import { Scene } from "@/components/Scene";
 import { camp } from "@/content";
 import { consents, display, isVisible, MONTHS, privacyDetail, problems, REVIEW_TITLE, steps, validate } from "@/form";
-import { clearAdminCache, rememberStaff } from "@/lib/admin/cache";
+import { clearAdminCache } from "@/lib/admin/cache";
 import { clearDraft, getDraft, serverDraft, setDraft, subscribe } from "./draft";
 import { Blocks } from "./Blocks";
 import { FieldInput } from "./FieldInput";
@@ -16,16 +16,14 @@ import type { ApplyRules } from "@/lib/apply";
 const TITLES = [...steps.map((s) => s.title), REVIEW_TITLE];
 const NAV = [...steps.map((s) => s.nav ?? s.title), REVIEW_TITLE];
 const LAST = TITLES.length - 1;
-/** บัญชีตัวอย่าง ใช้เมื่อเว็บยังไม่ได้ตั้งค่า Google */
-const SAMPLE = "sample@example.com";
 
-type Auth = { mode: "google" | "sample"; user: { email: string; name: string } | null };
+type Auth = { user: { email: string; name: string } | null };
 let auth: Promise<Auth> | undefined;
 /** ถามเซิร์ฟเวอร์ครั้งเดียวต่อการโหลดหน้า ถ้าถามไม่ได้ให้ถือว่ายังไม่ได้ล็อกอิน */
 const loadAuth = () =>
   (auth ??= fetch("/api/auth/me", { cache: "no-store" })
     .then((r) => (r.ok ? (r.json() as Promise<Auth>) : Promise.reject()))
-    .catch(() => ({ mode: "google", user: null }) as Auth));
+    .catch(() => ({ user: null }) as Auth));
 
 /** "2026-12-22 17:30:12" เป็น "22 ธันวาคม 2569 เวลา 17:30 น." */
 const when = (at: string) => {
@@ -59,7 +57,6 @@ export function RegisterFlow() {
   const { signedIn, step, values, photo, done } = draft;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState("");
-  const [mode, setMode] = useState<Auth["mode"]>();
   const [leaving, setLeaving] = useState(false);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
@@ -81,10 +78,8 @@ export function RegisterFlow() {
       history.replaceState(null, "", `/register${params.size ? `?${params}` : ""}`);
     }
     let live = true;
-    loadAuth().then(({ mode, user }) => {
+    loadAuth().then(({ user }) => {
       if (!live) return;
-      setMode(mode);
-      if (mode === "sample") return;
       const d = getDraft();
       if (user) {
         moved.current = !d.signedIn;
@@ -131,7 +126,7 @@ export function RegisterFlow() {
 
   const locked = !!draft.submitted && rules?.canEdit === false;
   const closed = !draft.submitted && rules?.open === false;
-  const view = !signedIn ? "login" : done || locked ? "done" : "form";
+  const view = !signedIn ? "login" : (done && draft.submitted) || locked ? "done" : "form";
   const left = steps.map((s) => Object.keys(problems(s, values, photoName())).length);
   const leftTotal = left.reduce((a, b) => a + b, 0);
   const incomplete = left.findIndex((n) => n > 0);
@@ -179,14 +174,8 @@ export function RegisterFlow() {
   /** ไปหน้าที่ยังไม่ครบ พร้อมชี้ช่องที่ต้องแก้ */
   const fix = (n: number) => goTo(n, problems(steps[n], values, photoName()));
 
-  const signIn = async () => {
+  const signIn = () => {
     setNote("");
-    const { mode } = await loadAuth();
-    if (mode === "sample") {
-      moved.current = true;
-      setDraft({ signedIn: true, email: SAMPLE });
-      return;
-    }
     setLeaving(true);
     // เป็น route ของเซิร์ฟเวอร์ ไม่ใช่หน้าเว็บ จึงต้องโหลดใหม่ทั้งหน้า router.push ใช้ไม่ได้
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
@@ -194,9 +183,8 @@ export function RegisterFlow() {
   };
   const signOut = async () => {
     if (Object.values(values).some(Boolean) && !confirm("ออกจากระบบแล้วข้อมูลที่กรอกไว้จะหายไป ออกเลยไหม")) return;
-    if (mode === "google") await fetch("/api/auth/signout", { method: "POST" }).catch(() => {});
+    await fetch("/api/auth/signout", { method: "POST" }).catch(() => {});
     clearAdminCache();
-    rememberStaff(false);
     moved.current = true;
     clearDraft();
     history.replaceState(null, "", "/register");
@@ -225,18 +213,10 @@ export function RegisterFlow() {
       document.getElementById(bad[0])?.focus();
       return;
     }
-    if (mode !== "google") {
-      // โหมดตัวอย่าง ไม่ส่งข้อมูล แค่แสดงหน้าถัดไป
-      moved.current = true;
-      setSummary("");
-      setDraft({ done: true });
-      return;
-    }
     send();
   };
 
   const editSaved = async () => {
-    if (mode !== "google") return goTo(LAST);
     setLoadingAnswers(true);
     setNote("");
     try {
@@ -373,9 +353,7 @@ export function RegisterFlow() {
               {leaving ? "กำลังไปหน้า Google" : "เข้าสู่ระบบด้วย Google"}
             </button>
             <p className="small">
-              {mode === "sample"
-                ? "เวอร์ชันตัวอย่าง ยังไม่ได้เชื่อมกับ Google กดแล้วจะเข้าด้วยบัญชีสมมติ"
-                : "เราได้แค่ชื่อกับอีเมลของบัญชีนี้ ไม่เห็นรหัสผ่านและไม่เข้าถึงอย่างอื่นในบัญชี"}
+              เราได้แค่ชื่อกับอีเมลของบัญชีนี้ ไม่เห็นรหัสผ่านและไม่เข้าถึงอย่างอื่นในบัญชี
             </p>
             <div className="prep">
               <h2>เตรียมไว้ก่อนเริ่ม</h2>
@@ -392,7 +370,7 @@ export function RegisterFlow() {
           <>
             <div className="account">
               <Link href="/">หน้าแรก</Link>
-              <span>{draft.email || SAMPLE}</span>
+              <span>{draft.email}</span>
               <button type="button" onClick={signOut}>ออกจากระบบ</button>
             </div>
             <form className="panel" key={step} noValidate onSubmit={submit}>
@@ -457,19 +435,6 @@ export function RegisterFlow() {
             <p className="small">{locked ? "ใบสมัครนี้แก้ไขไม่ได้แล้ว ถ้ามีข้อมูลผิดให้ติดต่อทีมงานค่าย" : "ถ้าต้องแก้ ส่งใหม่ได้ก่อนปิดรับสมัคร ฉบับใหม่จะแทนฉบับเดิม"}</p>
             <div className="actions">
               {!locked && <button className="btn btn--quiet" type="button" disabled={loadingAnswers} aria-busy={loadingAnswers} onClick={editSaved}>{loadingAnswers ? "กำลังดึงคำตอบเดิม" : "แก้ไขใบสมัคร"}</button>}
-              <Link className="btn" href="/">กลับหน้าแรก</Link>
-            </div>
-          </div>
-        )}
-
-        {view === "done" && !draft.submitted && (
-          <div className="panel">
-            <h1 ref={heading} tabIndex={-1}>ตัวอย่างหน้าสมัครเสร็จ</h1>
-            <p className="lead">
-              ข้อมูลยังไม่ได้ถูกส่งไปไหน เมื่อต่อระบบแล้ว น้องจะเห็นเลขที่ใบสมัคร และกลับมาดูผลที่หน้านี้ได้
-            </p>
-            <div className="actions">
-              <button className="btn btn--quiet" type="button" onClick={() => goTo(LAST)}>กลับไปดูใบสมัคร</button>
               <Link className="btn" href="/">กลับหน้าแรก</Link>
             </div>
           </div>

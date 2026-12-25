@@ -174,8 +174,6 @@ span.adm-iconbtn { opacity: 0.3; cursor: default; }
 .adm-note { margin-bottom: var(--space-lg); padding: var(--space-sm) var(--space-md); border: 1px solid var(--line); border-radius: var(--radius); background: var(--color-night); }
 .adm-note--warn { border-color: var(--color-error); }
 .adm-note--act { display: grid; gap: var(--space-sm); padding: var(--space-md); }
-.adm-mock, .adm-mock label { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); font-size: var(--text-sm); }
-.adm-mock .adm-select { width: auto; }
 .adm-row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-sm); }
 .adm-row .adm-input { max-width: 180px; }
 .adm-state { display: grid; justify-items: start; gap: var(--space-md); max-width: 56ch; padding-block: var(--space-xl); }
@@ -231,7 +229,6 @@ span.adm-iconbtn { opacity: 0.3; cursor: default; }
   .adm-roles div { gap: 0; }
   .adm-date { flex-direction: column; align-items: stretch; gap: var(--space-xs); }
   .adm-date .adm-input { width: 100%; }
-  .adm-mock { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   .adm-iconbtn[data-busy] svg, .adm-skel span { animation: none; }

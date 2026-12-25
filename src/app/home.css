@@ -124,8 +124,9 @@
 
 @media (max-width: 56rem) {
   .nav { gap: var(--space-xs); }
-  .nav__links, .nav .nav__staff { display: none; }
+  .nav__links { display: none; }
   .nav .btn { margin-inline-start: auto; }
+  .nav .nav__staff + .btn { margin-inline-start: 0; }
   .nav__toggle { display: block; }
   .hero h1 { display: grid; font-size: clamp(2.25rem, 11.2vw, 4.5rem); }
   .hero__foot { flex-direction: column; align-items: stretch; gap: var(--space-lg); }
@@ -138,10 +139,13 @@
   @keyframes draw { from { transform: scaleY(0); } }
 }
 @media (max-width: 36rem) {
+  .nav:has(.nav__staff) .btn { padding-inline: var(--space-sm); }
   .nav__toggle { margin-inline-end: calc(-1 * var(--space-xs)); }
   .foot dl { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 23rem) {
+  .nav .nav__staff { display: none; }
+  .nav .nav__staff + .btn { margin-inline-start: auto; }
   .nav { gap: var(--space-2xs); }
   .nav .wordmark { font-size: 0.9375rem; }
   .nav .btn { padding-inline: var(--space-sm); }

@@ -74,7 +74,7 @@ export function load<T>(key: string, loader: () => Promise<T>, maxAge = 0): Prom
       const denied = status === 401 || status === 403 || status === 404;
       set(key, { busy: false, error: e instanceof Error ? e.message : "โหลดข้อมูลไม่สำเร็จ", ...(denied && { data: undefined }) });
       // หมดเวลาเข้าสู่ระบบ ให้ทั้งหน้ากลับไปชวนล็อกอินใหม่
-      if (status === 401 && key !== "session") set("session", { data: { user: null, isMock: false }, at: 0 });
+      if (status === 401 && key !== "session") set("session", { data: { user: null }, at: 0 });
     } finally {
       if (born === epoch) jobs.delete(key);
     }
