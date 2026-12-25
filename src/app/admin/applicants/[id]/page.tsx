@@ -125,6 +125,7 @@ function ApplicantDetailContent({ id, role }: { id: string; role: UserRole }) {
       const updated = await adminService.updateApplicantReview(applicant.id, {
         score: parsedScore,
         reviewerNotes: notes,
+        base: { score: applicant.score, reviewerNotes: applicant.reviewerNotes },
       });
       setApplicant({ ...updated, duplicates: applicant.duplicates });
       setNotice("บันทึกคะแนนและความเห็นแล้ว");
@@ -137,6 +138,7 @@ function ApplicantDetailContent({ id, role }: { id: string; role: UserRole }) {
 
   const handleStatusChange = async (nextStatus: ApplicationStatus) => {
     if (!applicant || !canDecideStatus(role)) return;
+    if (applicant.confirmation && !confirm(`น้องตอบรับไว้แล้ว (${CONFIRMATION_LABELS[applicant.confirmation]}) เปลี่ยนสถานะแล้วคำตอบนี้จะถูกล้าง ทำต่อไหม`)) return;
     setSaving(true);
     setNotice("");
     try {

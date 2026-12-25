@@ -139,6 +139,7 @@ export const steps: Step[] = [
             "Verification status: Confirmed, Pending Review หรือ Cancelled",
             "Subject: Cybersecurity, Website, AI, Game Design หรือ Data Science",
           ],
+          links: [{ label: "โหลดไฟล์ registration_data.csv", href: "/challenge/registration_data.csv" }],
         },
       },
       {

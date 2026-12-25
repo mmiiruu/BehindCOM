@@ -23,7 +23,7 @@ const STATUS: Record<string, ApplicationStatus> = {
   สำรอง: "waitlist",
   ไม่ผ่านการคัดเลือก: "rejected",
 };
-const ANSWER: Record<string, Confirmation> = { ยืนยันสิทธิ์: "confirmed", สละสิทธิ์: "declined" };
+const ANSWER: Record<string, Confirmation> = { ยืนยันสิทธิ์: "confirmed", สละสิทธิ์: "declined", หมดเวลายืนยัน: "expired" };
 
 const numberOrNull = (text?: string) => (text && Number.isFinite(Number(text)) ? Number(text) : null);
 
@@ -83,6 +83,7 @@ export function queryApplicants(all: ApplicantRecord[], query: ApplicantQuery) {
     if (query.grade && query.grade !== "all" && a.values.grade !== query.grade) return false;
     if (query.province && query.province !== "all" && a.values.province !== query.province) return false;
     if (query.duplicatesOnly && !a.duplicates?.length) return false;
+    if (query.confirmation && query.confirmation !== "all" && (a.status !== "accepted" || (a.confirmation || "waiting") !== query.confirmation)) return false;
     const { firstName, lastName, nickname, school } = a.values;
     return !q || [a.id, a.email, `${firstName} ${lastName}`, nickname, school].join(" ").toLowerCase().includes(q);
   });
@@ -106,13 +107,21 @@ function tally(items: ApplicantRecord[], id: string) {
   return [...counts].map(([label, count]) => ({ label, count })).sort((a, b) => a.label.localeCompare(b.label, "th"));
 }
 
+export function confirmationsOf(items: ApplicantRecord[]): DashboardStats["byConfirmation"] {
+  const out = { waiting: 0, confirmed: 0, declined: 0, expired: 0 };
+  for (const a of items) if (a.status === "accepted") out[a.confirmation || "waiting"]++;
+  return out;
+}
+
 export function statsOf(items: ApplicantRecord[]): DashboardStats {
   const byStatus: DashboardStats["byStatus"] = { pending: 0, reviewing: 0, accepted: 0, waitlist: 0, rejected: 0 };
   for (const a of items) byStatus[a.status]++;
+  const byConfirmation = confirmationsOf(items);
   const scores = items.flatMap((a) => (a.score === null ? [] : [a.score]));
   return {
     totalApplicants: items.length,
     byStatus,
+    byConfirmation,
     byGrade: tally(items, "grade"),
     byTrack: tally(items, "track"),
     averageScore: scores.length ? Math.round((scores.reduce((x, y) => x + y, 0) / scores.length) * 10) / 10 : null,

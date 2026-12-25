@@ -95,8 +95,14 @@ function DashboardContent() {
         </div>
         <div className="adm-stat">
           <div className="adm-stat__label">ผ่านการคัดเลือก</div>
-          <div className="adm-stat__value">{stats.byStatus.accepted}</div>
+          <div className="adm-stat__value">{stats.byConfirmation.confirmed + stats.byConfirmation.waiting}</div>
           <div className="adm-stat__sub">สำรอง {stats.byStatus.waitlist} คน</div>
+          <div className="adm-stat__sub">
+            ยืนยันแล้ว {stats.byConfirmation.confirmed} · รอตอบ {stats.byConfirmation.waiting}
+          </div>
+          <div className="adm-stat__sub">
+            ไม่นับสละสิทธิ์ {stats.byConfirmation.declined} · เลยกำหนด {stats.byConfirmation.expired}
+          </div>
         </div>
         <div className="adm-stat">
           <div className="adm-stat__label">คะแนนเฉลี่ย</div>

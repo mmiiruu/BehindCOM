@@ -11,9 +11,15 @@ export type AdminUser = {
   createdAt: string;
 };
 
-export type Confirmation = "" | "confirmed" | "declined";
+export type Confirmation = "" | "confirmed" | "declined" | "expired";
 
 export type Duplicate = { id: string; reasons: string[] };
+
+export type ReviewPatch = {
+  score?: number | null;
+  reviewerNotes?: string;
+  base?: { score: number | null; reviewerNotes: string };
+};
 
 export type AuditEntry = { at: string; actor: string; role: string; action: string; detail: string };
 
@@ -55,6 +61,7 @@ export type ApplicantQuery = {
   grade?: string;
   province?: string;
   duplicatesOnly?: boolean;
+  confirmation?: "all" | "waiting" | Exclude<Confirmation, "">;
   sort?: ApplicantSort;
 };
 
@@ -65,6 +72,7 @@ export type DashboardStats = {
   byTrack: { label: string; count: number }[];
   averageScore: number | null;
   scoredCount: number;
+  byConfirmation: Record<"waiting" | "confirmed" | "declined" | "expired", number>;
   recentApplicants: ApplicantRecord[];
 };
 
@@ -87,12 +95,13 @@ export interface AdminApiService {
   getDashboardStats(): Promise<DashboardStats>;
   listApplicants(query?: ApplicantQuery): Promise<{ items: ApplicantRecord[]; total: number }>;
   getApplicant(id: string): Promise<ApplicantRecord | null>;
-  updateApplicantReview(id: string, patch: { score?: number | null; reviewerNotes?: string }): Promise<ApplicantRecord>;
+  updateApplicantReview(id: string, patch: ReviewPatch): Promise<ApplicantRecord>;
   updateApplicantStatus(id: string, status: ApplicationStatus, waitlistRank?: number): Promise<ApplicantRecord>;
   updateApplicantValues(id: string, values: Record<string, string>): Promise<ApplicantRecord>;
   deleteApplicant(id: string): Promise<void>;
   listDeleted(): Promise<ApplicantRecord[]>;
   getHistory(id: string): Promise<AuditEntry[]>;
+  expireLate(): Promise<{ ids: string[] }>;
   promoteWaitlist(confirmBy: string): Promise<ApplicantRecord>;
   getSettings(): Promise<CampSettings>;
   updateSettings(patch: Partial<CampSettings>): Promise<CampSettings>;

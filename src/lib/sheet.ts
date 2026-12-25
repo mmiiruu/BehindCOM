@@ -59,7 +59,7 @@ export type Problem = { field: string; message: string };
 
 /** ตรวจซ้ำฝั่งเซิร์ฟเวอร์ ไม่เชื่อข้อมูลจากเบราว์เซอร์ แล้วแปลงเป็นแถวสำหรับชีต */
 export function prepare(input: unknown): { problem: Problem } | { payload: object } {
-  const body = (input ?? {}) as { values?: unknown; consents?: unknown; photo?: unknown };
+  const body = (input ?? {}) as { values?: unknown; consents?: unknown; photo?: unknown; keepPhoto?: unknown; base?: unknown };
   const raw = (body.values && typeof body.values === "object" ? body.values : {}) as Record<string, unknown>;
   const given = (body.consents && typeof body.consents === "object" ? body.consents : {}) as Record<string, unknown>;
 
@@ -71,21 +71,24 @@ export function prepare(input: unknown): { problem: Problem } | { payload: objec
 
   const photo = typeof body.photo === "string" ? body.photo : "";
   const fields: { label: string; value: string; sensitive: boolean }[] = [];
+  let keepPhoto: string | undefined;
   let photoField: { label: string; data: string } | undefined;
 
   for (const s of steps) for (const f of s.fields) {
     if (f.type === "photo") {
-      const message = validate(f, values, photo ? "photo" : "");
+      const message = validate(f, values, photo || body.keepPhoto === true ? "photo" : "");
       if (message) return { problem: { field: f.id, message } };
+      if (body.keepPhoto === true) keepPhoto = f.label;
       if (photo) {
         const bytes = Buffer.from(photo, "base64");
         const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
         if (!jpeg || bytes.length > MAX_PHOTO_BYTES) return { problem: { field: f.id, message: "รูปนี้ใช้ไม่ได้ ลองเลือกรูปอื่น" } };
+        keepPhoto = undefined;
         photoField = { label: f.label, data: bytes.toString("base64") };
       }
       continue;
     }
-    const message = validate(f, values);
+    const message = validate(f, values) || (f.type === "birthdate" && !/^\d{1,2}\/\d{1,2}\/25\d{2}$/.test(values[f.id]) ? f.missing : "");
     if (message) return { problem: { field: f.id, message } };
     // ช่องที่ซ่อนอยู่ส่งค่าว่าง ส่งฉบับแก้ไขแล้วคำตอบเก่าจะถูกล้าง เบอร์โทรเก็บเป็นตัวเลขล้วน
     const shown = isVisible(f, values) ? values[f.id] : "";
@@ -100,6 +103,8 @@ export function prepare(input: unknown): { problem: Problem } | { payload: objec
     payload: {
       fields,
       photo: photoField,
+      keepPhoto,
+      base: typeof body.base === "string" ? body.base : undefined,
       consents: consents.map((c) => ({ label: c.short, given: given[c.id] === true })),
     },
   };
@@ -117,4 +122,9 @@ export async function answer(user: User, decision: "confirmed" | "declined") {
 
 export async function recordLogin(user: User) {
   await call({ action: "login", user });
+}
+
+export async function savedAnswers(user: User) {
+  const r = await call({ action: "answers", email: user.email });
+  return r.row as Record<string, string>;
 }

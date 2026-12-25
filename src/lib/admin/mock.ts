@@ -8,9 +8,10 @@ import type {
   AuditEntry,
   CampSettings,
   DashboardStats,
+  ReviewPatch,
   UserRole,
 } from "./types";
-import { withDuplicates } from "./records";
+import { confirmationsOf, withDuplicates } from "./records";
 
 /**
  * ข้อมูลจำลอง (Mock Data) สำหรับพัฒนาและทดสอบหน้า Admin UI
@@ -329,6 +330,7 @@ export const mockAdminService: AdminApiService = {
       byTrack: Array.from(trackMap.entries()).map(([label, count]) => ({ label, count })),
       averageScore: scoredCount > 0 ? Math.round((scoreSum / scoredCount) * 10) / 10 : null,
       scoredCount,
+      byConfirmation: confirmationsOf(mockApplicants),
       recentApplicants,
     };
   },
@@ -340,6 +342,7 @@ export const mockAdminService: AdminApiService = {
       if (query.status && query.status !== "all" && a.status !== query.status) return false;
       if (query.grade && query.grade !== "all" && a.values.grade !== query.grade) return false;
       if (query.province && query.province !== "all" && a.values.province !== query.province) return false;
+      if (query.confirmation && query.confirmation !== "all" && (a.status !== "accepted" || (a.confirmation || "waiting") !== query.confirmation)) return false;
       if (query.duplicatesOnly && !a.duplicates?.length) return false;
       if (!q) return true;
       const hay = [
@@ -373,7 +376,7 @@ export const mockAdminService: AdminApiService = {
     return withDuplicates(mockApplicants).find((a) => a.id === id) ?? null;
   },
 
-  async updateApplicantReview(id: string, patch: { score?: number | null; reviewerNotes?: string }) {
+  async updateApplicantReview(id: string, patch: ReviewPatch) {
     await delay();
     const idx = mockApplicants.findIndex((a) => a.id === id);
     if (idx < 0) throw new Error("ไม่พบใบสมัครที่ต้องการอัปเดต");
@@ -428,6 +431,11 @@ export const mockAdminService: AdminApiService = {
   async getHistory(id: string) {
     await delay();
     return mockHistory.filter((h) => h.id === id);
+  },
+
+  async expireLate() {
+    await delay();
+    return { ids: [] };
   },
 
   async promoteWaitlist(confirmBy: string) {

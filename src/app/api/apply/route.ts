@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     if (e instanceof SheetError && e.code === "closed") return json({ error: "closed" }, 403);
     if (e instanceof SheetError && e.code === "locked") return json({ error: "locked" }, 409);
+    if (e instanceof SheetError && (e.code === "stale" || e.code === "photo_missing")) return json({ error: e.code }, 409);
     console.error("apply submit", e);
     return json({ error: "unavailable" }, 502);
   }

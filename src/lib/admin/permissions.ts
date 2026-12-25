@@ -26,6 +26,7 @@ export const CONFIRMATION_LABELS: Record<Confirmation, string> = {
   "": "ยังไม่ตอบรับสิทธิ์",
   confirmed: "ยืนยันสิทธิ์แล้ว",
   declined: "สละสิทธิ์แล้ว",
+  expired: "เลยกำหนดยืนยัน",
 };
 
 /**

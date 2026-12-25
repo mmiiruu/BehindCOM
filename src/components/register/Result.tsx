@@ -57,7 +57,7 @@ export function Result({ result, onChange }: { result: ApplyResult; onChange: (r
       {result.answer === "" && result.canAnswer && (
         <p>{result.confirmBy ? `กดยืนยันสิทธิ์ภายในวันที่ ${day(result.confirmBy)}` : "กดยืนยันสิทธิ์เพื่อรักษาที่ของน้อง"}</p>
       )}
-      {result.answer === "" && !result.canAnswer && <p>เลยกำหนดยืนยันสิทธิ์แล้ว ติดต่อทีมงานค่าย</p>}
+      {(result.answer === "expired" || (result.answer === "" && !result.canAnswer)) && <p>เลยกำหนดยืนยันสิทธิ์แล้ว ติดต่อทีมงานค่าย</p>}
       {result.canAnswer && (
         <div className="actions">
           <button className="btn btn--quiet" type="button" disabled={sending} onClick={() => send("declined")}>สละสิทธิ์</button>

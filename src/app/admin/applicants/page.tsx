@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { ExpirePanel } from "@/components/admin/ExpirePanel";
 import { WaitlistPanel } from "@/components/admin/WaitlistPanel";
 import { provinceOptions } from "@/lib/admin/fields";
 import { CONFIRMATION_LABELS, STATUS_LABELS } from "@/lib/admin/permissions";
 import { adminService } from "@/lib/admin/service";
-import type { ApplicantRecord, ApplicantSort, ApplicationStatus, UserRole } from "@/lib/admin/types";
+import type { ApplicantQuery, ApplicantRecord, ApplicantSort, ApplicationStatus, UserRole } from "@/lib/admin/types";
 
 export default function AdminApplicantsPage() {
   return (
@@ -22,6 +23,7 @@ function ApplicantsContent({ role }: { role: UserRole }) {
   const [status, setStatus] = useState<ApplicationStatus | "all">("all");
   const [grade, setGrade] = useState("all");
   const [province, setProvince] = useState("all");
+  const [confirmation, setConfirmation] = useState<NonNullable<ApplicantQuery["confirmation"]>>("all");
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
   const [sort, setSort] = useState<ApplicantSort>("newest");
   const [items, setItems] = useState<ApplicantRecord[]>([]);
@@ -39,7 +41,7 @@ function ApplicantsContent({ role }: { role: UserRole }) {
   useEffect(() => {
     let active = true;
     const timer = setTimeout(() => adminService
-      .listApplicants({ search, status, grade, province, duplicatesOnly, sort })
+      .listApplicants({ search, status, grade, province, confirmation, duplicatesOnly, sort })
       .then((res) => {
         if (!active) return;
         setItems(res.items);
@@ -56,7 +58,7 @@ function ApplicantsContent({ role }: { role: UserRole }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [search, status, grade, province, duplicatesOnly, sort, reloadTick]);
+  }, [search, status, grade, province, confirmation, duplicatesOnly, sort, reloadTick]);
 
   return (
     <>
@@ -125,6 +127,18 @@ function ApplicantsContent({ role }: { role: UserRole }) {
             {provinceOptions.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         )}
+        <select
+          className="adm-select"
+          aria-label="กรองตามการยืนยันสิทธิ์"
+          value={confirmation}
+          onChange={(e) => setConfirmation(e.target.value as typeof confirmation)}
+        >
+          <option value="all">ทุกการตอบรับ</option>
+          <option value="waiting">{CONFIRMATION_LABELS[""]}</option>
+          <option value="confirmed">{CONFIRMATION_LABELS.confirmed}</option>
+          <option value="declined">{CONFIRMATION_LABELS.declined}</option>
+          <option value="expired">{CONFIRMATION_LABELS.expired}</option>
+        </select>
         <label className="adm-check">
           <input type="checkbox" checked={duplicatesOnly} onChange={(e) => setDuplicatesOnly(e.target.checked)} />
           เฉพาะที่น่าจะซ้ำ
@@ -132,6 +146,7 @@ function ApplicantsContent({ role }: { role: UserRole }) {
       </div>
 
       {role === "admin" && status === "waitlist" && <WaitlistPanel onDone={reload} />}
+      {role === "admin" && confirmation === "expired" && items.length > 0 && <ExpirePanel onDone={reload} />}
 
       {loading ? (
         <div className="adm-state">กำลังโหลดรายชื่อผู้สมัคร...</div>

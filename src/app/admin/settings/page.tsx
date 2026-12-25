@@ -38,10 +38,15 @@ function SettingsContent({ canEdit }: { canEdit: boolean }) {
   const dirty = JSON.stringify(saved) !== JSON.stringify(form);
 
   const save = async () => {
-    if (form.announce && !saved.announce && !confirm("เปิดประกาศผลแล้วน้องทุกคนจะเห็นผลของตัวเองทันที ยืนยันไหม")) return;
     setSaving(true);
     setNotice("");
     try {
+      if (form.announce && !saved.announce) {
+        const { byStatus } = await adminService.getDashboardStats();
+        const undecided = byStatus.pending + byStatus.reviewing;
+        const warning = undecided ? `ยังมี ${undecided} คนที่ยังไม่ตัดสินผล ` : "";
+        if (!confirm(`${warning}เปิดประกาศผลแล้วน้องทุกคนจะเห็นผลของตัวเองทันที ยืนยันไหม`)) return;
+      }
       const next = await adminService.updateSettings(form);
       setSaved(next);
       setForm(next);

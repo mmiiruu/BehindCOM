@@ -37,6 +37,8 @@ const NOTES: Record<string, string> = {
   expired: "หมดเวลาเข้าสู่ระบบ เข้าสู่ระบบด้วยบัญชีเดิมแล้วกดส่งอีกครั้ง คำตอบยังอยู่ครบ",
 };
 
+const SAVED_PHOTO = "ใช้รูปเดิมที่ส่งไว้";
+
 const noop = () => () => {};
 const embeddedApp = () => {
   const ua = navigator.userAgent;
@@ -54,6 +56,8 @@ export function RegisterFlow() {
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [rules, setRules] = useState<ApplyRules>();
+  const [loadingAnswers, setLoadingAnswers] = useState(false);
+  const photoName = (p = photo) => p?.name ?? (draft.savedPhoto ? SAVED_PHOTO : undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
@@ -162,7 +166,7 @@ export function RegisterFlow() {
 
   const check = (id: string, next = values, nextPhoto = photo) => {
     const f = steps[step].fields.find((x) => x.id === id)!;
-    setErrors((e) => ({ ...e, [id]: validate(f, next, nextPhoto?.name) }));
+    setErrors((e) => ({ ...e, [id]: validate(f, next, photoName(nextPhoto)) }));
   };
   const change = (id: string, value: string) => {
     const next = { ...values, [id]: value };
@@ -175,7 +179,7 @@ export function RegisterFlow() {
     const found: Record<string, string> = {};
     if (step < LAST) {
       for (const f of steps[step].fields) {
-        const message = validate(f, values, photo?.name);
+        const message = validate(f, values, photoName());
         if (message) found[f.id] = message;
       }
     } else {
@@ -200,6 +204,30 @@ export function RegisterFlow() {
     send();
   };
 
+  const editSaved = async () => {
+    if (mode !== "google") return goTo(LAST);
+    setLoadingAnswers(true);
+    setNote("");
+    try {
+      const res = await fetch("/api/apply/answers", { cache: "no-store" });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setDraft({ values: body.values, consents: body.consents, savedPhoto: body.hasPhoto, submitted: { id: body.id, at: body.at }, reached: LAST });
+        goTo(0);
+      } else if (res.status === 401) {
+        moved.current = true;
+        setNote(NOTES.expired);
+        setDraft({ signedIn: false });
+      } else if (body.error === "closed" || body.error === "locked") {
+        setRules((r) => ({ open: body.error !== "closed", closeAt: "", result: null, ...r, canEdit: false }));
+      } else setNote("ดึงคำตอบเดิมไม่สำเร็จ ลองอีกครั้ง");
+    } catch {
+      setNote("ดึงคำตอบเดิมไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง");
+    } finally {
+      setLoadingAnswers(false);
+    }
+  };
+
   const send = async () => {
     if (sending) return;
     setSending(true);
@@ -220,13 +248,13 @@ export function RegisterFlow() {
       const res = await fetch("/api/apply", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ values, consents: draft.consents, photo: image }),
+        body: JSON.stringify({ values, consents: draft.consents, photo: image, keepPhoto: !image && !!draft.savedPhoto, base: draft.submitted?.at ?? "" }),
       });
       const body = await res.json().catch(() => ({}));
       if (res.ok) {
         moved.current = true;
         setSummary("");
-        setDraft({ done: true, submitted: { id: body.id, at: body.at } });
+        setDraft({ done: true, submitted: { id: body.id, at: body.at }, savedPhoto: !!image || draft.savedPhoto });
       } else if (res.status === 401) {
         moved.current = true;
         setNote(NOTES.expired);
@@ -239,6 +267,14 @@ export function RegisterFlow() {
       } else if (res.status === 403 && body.error === "closed") {
         setSummary("ปิดรับสมัครแล้ว ส่งหรือแก้ใบสมัครไม่ได้");
         setRules((r) => ({ closeAt: "", result: null, ...r, open: false, canEdit: false }));
+      } else if (res.status === 409 && body.error === "photo_missing") {
+        setDraft({ savedPhoto: false });
+        goTo(photoStep);
+        setErrors({ [photoId]: "ไม่พบรูปเดิม เลือกรูปอีกครั้ง" });
+      } else if (res.status === 409 && body.error === "stale") {
+        const now = await fetch("/api/apply", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null));
+        if (now?.submitted) setDraft({ submitted: { id: now.id, at: now.at } });
+        setSummary("ใบสมัครของบัญชีนี้มีฉบับที่ใหม่กว่า อาจส่งจากเครื่องอื่นหรือทีมงานช่วยแก้ให้ ถ้าจะใช้คำตอบในหน้านี้แทน กดส่งอีกครั้ง");
       } else if (res.status === 409) {
         setSummary("พี่ๆ เริ่มพิจารณาใบสมัครนี้แล้ว จึงแก้ไขไม่ได้");
         setRules((r) => ({ open: true, closeAt: "", result: null, ...r, canEdit: false }));
@@ -255,7 +291,7 @@ export function RegisterFlow() {
   };
 
   // รูปไม่อยู่ใน storage รีเฟรชแล้วต้องเลือกใหม่
-  const incomplete = steps.findIndex((s) => s.fields.some((f) => validate(f, values, photo?.name)));
+  const incomplete = steps.findIndex((s) => s.fields.some((f) => validate(f, values, photoName())));
 
   return (
     <div className={`reg reg--${view}`}>
@@ -339,6 +375,9 @@ export function RegisterFlow() {
               {step < LAST ? (
                 <>
                   <p className="lead">{steps[step].intro}</p>
+                  {draft.savedPhoto && !photo && steps[step].fields.some((f) => f.type === "photo") && (
+                    <p className="notice">มีรูปเดิมที่ส่งไว้แล้ว ถ้าไม่เปลี่ยนรูป ไม่ต้องเลือกใหม่</p>
+                  )}
                   <div className="fields">
                     {steps[step].fields.filter((f) => isVisible(f, values)).map((f) => (
                       <FieldInput
@@ -383,9 +422,10 @@ export function RegisterFlow() {
               <div><dt>บัญชี</dt><dd>{draft.email}</dd></div>
             </dl>
             {!rules?.result && <p className="lead">ประกาศผลที่หน้านี้ เข้าสู่ระบบด้วยบัญชีเดิมแล้วจะเห็นผล</p>}
+            {note && <p className="notice" role="alert">{note}</p>}
             <p className="small">{locked ? "ใบสมัครนี้แก้ไขไม่ได้แล้ว ถ้ามีข้อมูลผิดให้ติดต่อทีมงานค่าย" : "ถ้าต้องแก้ ส่งใหม่ได้ก่อนปิดรับสมัคร ฉบับใหม่จะแทนฉบับเดิม"}</p>
             <div className="actions">
-              {!locked && <button className="btn btn--quiet" type="button" onClick={() => goTo(Object.values(values).some(Boolean) ? LAST : 0)}>แก้ไขใบสมัคร</button>}
+              {!locked && <button className="btn btn--quiet" type="button" disabled={loadingAnswers} aria-busy={loadingAnswers} onClick={editSaved}>{loadingAnswers ? "กำลังดึงคำตอบเดิม" : "แก้ไขใบสมัคร"}</button>}
               <Link className="btn" href="/">กลับหน้าแรก</Link>
             </div>
           </div>
@@ -409,7 +449,7 @@ export function RegisterFlow() {
 }
 
 function Review({ onEdit, errors, onConsent }: { onEdit: (n: number) => void; errors: Record<string, string>; onConsent: (id: string) => void }) {
-  const { values, photo, consents: given } = useSyncExternalStore(subscribe, getDraft, serverDraft);
+  const { values, photo, savedPhoto, consents: given } = useSyncExternalStore(subscribe, getDraft, serverDraft);
   return (
     <>
       <p className="lead">ดูให้แน่ใจว่าถูกต้อง แก้ได้ทุกส่วน</p>
@@ -421,12 +461,13 @@ function Review({ onEdit, errors, onConsent }: { onEdit: (n: number) => void; er
           </header>
           <dl>
             {s.fields.filter((f) => isVisible(f, values)).map((f) => {
-              const missing = validate(f, values, photo?.name);
+              const photoName = photo?.name ?? (savedPhoto ? SAVED_PHOTO : undefined);
+              const missing = validate(f, values, photoName);
               return (
                 <div key={f.id}>
                   <dt>{f.label}</dt>
                   <dd className={missing ? "error" : undefined}>
-                    {missing || (f.type === "photo" ? photo?.name : display(f, values[f.id])) || "ไม่ได้ระบุ"}
+                    {missing || (f.type === "photo" ? photoName : display(f, values[f.id])) || "ไม่ได้ระบุ"}
                   </dd>
                 </div>
               );

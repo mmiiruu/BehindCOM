@@ -17,6 +17,7 @@ export type Draft = {
   values: Values;
   consents: Record<string, boolean>;
   photo?: Photo;
+  savedPhoto?: boolean;
   done: boolean;
   /** ส่งเข้าชีตแล้ว */
   submitted?: { id: string; at: string };

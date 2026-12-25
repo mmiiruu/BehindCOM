@@ -9,6 +9,7 @@ import type {
   AuditEntry,
   CampSettings,
   DashboardStats,
+  ReviewPatch,
   UserRole,
 } from "./types";
 
@@ -49,6 +50,7 @@ export const liveAdminService: AdminApiService = {
     if (query.grade && query.grade !== "all") params.set("grade", query.grade);
     if (query.province && query.province !== "all") params.set("province", query.province);
     if (query.duplicatesOnly) params.set("duplicates", "1");
+    if (query.confirmation && query.confirmation !== "all") params.set("confirmation", query.confirmation);
     if (query.sort) params.set("sort", query.sort);
     const qs = params.toString();
     return apiJson<{ items: ApplicantRecord[]; total: number }>(`/api/admin/applicants${qs ? `?${qs}` : ""}`);
@@ -58,7 +60,7 @@ export const liveAdminService: AdminApiService = {
     return apiJson<ApplicantRecord | null>(`/api/admin/applicants/${encodeURIComponent(id)}`);
   },
 
-  updateApplicantReview(id: string, patch: { score?: number | null; reviewerNotes?: string }) {
+  updateApplicantReview(id: string, patch: ReviewPatch) {
     return apiJson<ApplicantRecord>(`/api/admin/applicants/${encodeURIComponent(id)}/review`, {
       method: "PATCH",
       body: JSON.stringify(patch),
@@ -89,6 +91,10 @@ export const liveAdminService: AdminApiService = {
 
   getHistory(id: string) {
     return apiJson<AuditEntry[]>(`/api/admin/applicants/${encodeURIComponent(id)}/history`);
+  },
+
+  expireLate() {
+    return apiJson<{ ids: string[] }>("/api/admin/waitlist/expire", { method: "POST" });
   },
 
   promoteWaitlist(confirmBy: string) {

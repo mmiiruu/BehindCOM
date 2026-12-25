@@ -2,7 +2,7 @@ export type ApplyResult =
   | { status: "pending" }
   | { status: "rejected" }
   | { status: "waitlist"; waitlistRank: number | null }
-  | { status: "accepted"; answer: "" | "confirmed" | "declined"; answerAt: string; confirmBy: string; canAnswer: boolean };
+  | { status: "accepted"; answer: "" | "confirmed" | "declined" | "expired"; answerAt: string; confirmBy: string; canAnswer: boolean };
 
 export type ApplyRules = {
   open: boolean;

@@ -30,7 +30,7 @@ const COL = {
   deletedBy: 'ระบบ: ลบโดย',
 };
 const STATUS_TEXT = { pending: 'รอตรวจ', reviewing: 'กำลังพิจารณา', accepted: 'ผ่านการคัดเลือก', waitlist: 'สำรอง', rejected: 'ไม่ผ่านการคัดเลือก' };
-const ANSWER_TEXT = { confirmed: 'ยืนยันสิทธิ์', declined: 'สละสิทธิ์' };
+const ANSWER_TEXT = { confirmed: 'ยืนยันสิทธิ์', declined: 'สละสิทธิ์', expired: 'หมดเวลายืนยัน' };
 const ROLES = ['applicant', 'reader', 'selector', 'admin'];
 const STAFF = ['reader', 'selector', 'admin'];
 const DEFAULT_SETTINGS = { open: true, closeAt: '', announce: false, confirmBy: '' };
@@ -46,6 +46,7 @@ function setup() {
   tab_(book, DELETED_TAB, MAIN_BASE);
   tab_(healthBook_(book), HEALTH_DELETED_TAB, HEALTH_BASE);
   tab_(book, LOG_TAB, LOG_BASE);
+  protectTabs_(book);
   folder_();
   Logger.log('APPS_SCRIPT_SECRET = ' + props.getProperty('SECRET'));
 }
@@ -62,6 +63,7 @@ function doPost(e) {
     if (!secret || req.secret !== secret) res = { ok: false, error: 'forbidden' };
     else if (req.action === 'status') res = status_(String(req.email));
     else if (req.action === 'submit') res = submit_(req);
+    else if (req.action === 'answers') res = answers_(req);
     else if (req.action === 'confirm') res = confirm_(req);
     else if (req.action === 'login') res = login_(req);
     else if (ADMIN_ACTIONS[req.action]) res = admin_(req);
@@ -101,6 +103,8 @@ function submit_(req) {
     if (!isOpen_(settings_())) fail_('closed');
     const before = existed ? readRow_(main, row) : {};
     if (existed && decided_(statusOf_(before))) fail_('locked');
+    if (existed && 'base' in req && req.base !== before['แก้ไขล่าสุด']) fail_('stale');
+    if (req.keepPhoto && !req.photo && !before[req.keepPhoto]) fail_('photo_missing');
     let id;
     let first;
     if (existed) {
@@ -119,13 +123,17 @@ function submit_(req) {
     writeRow_(main, row, record);
 
     const health = req.fields.filter(function (f) { return f.sensitive; });
+    let healthChanged = [];
     if (health.length) {
       const sheet = tab_(healthBook_(book), HEALTH_TAB, HEALTH_BASE);
       const h = { 'เลขที่': id, 'อีเมล': req.email, 'แก้ไขล่าสุด': now };
       health.forEach(function (f) { h[f.label] = f.value; });
-      writeRow_(sheet, findRow_(sheet, req.email) || sheet.getLastRow() + 1, h);
+      const healthRow = findRow_(sheet, req.email);
+      const old = healthRow ? readRow_(sheet, healthRow) : {};
+      healthChanged = health.map(function (f) { return f.label; }).filter(function (k) { return (old[k] || '') !== String(h[k] || ''); });
+      writeRow_(sheet, healthRow || sheet.getLastRow() + 1, h);
     }
-    const changed = Object.keys(record).filter(function (k) { return MAIN_BASE.indexOf(k) < 0 && (before[k] || '') !== String(record[k] || ''); });
+    const changed = Object.keys(record).filter(function (k) { return MAIN_BASE.indexOf(k) < 0 && (before[k] || '') !== String(record[k] || ''); }).concat(healthChanged);
     log_({ email: req.email, role: 'applicant' }, existed ? 'ส่งฉบับแก้ไข' : 'ส่งใบสมัคร', id, existed && changed.length ? 'ช่องที่เปลี่ยน: ' + changed.join(', ') : '');
     SpreadsheetApp.flush();
     return { ok: true, id: id, at: now, updated: existed };
@@ -360,12 +368,12 @@ function result_(record, settings) {
   if (status === 'rejected') return { status: status };
   const by = deadline_(record, settings);
   const answer = answerOf_(record);
-  return { status: status, answer: answer, answerAt: record[COL.answerAt] || '', confirmBy: by, canAnswer: answer !== 'declined' && (!by || today_() <= by) };
+  return { status: status, answer: answer, answerAt: record[COL.answerAt] || '', confirmBy: by, canAnswer: answer !== 'declined' && answer !== 'expired' && (!by || today_() <= by) };
 }
 
 function confirm_(req) {
   return locked_(function () {
-    if (Object.keys(ANSWER_TEXT).indexOf(req.answer) < 0) fail_('bad_request');
+    if (req.answer !== 'confirmed' && req.answer !== 'declined') fail_('bad_request');
     const settings = settings_();
     const sheet = main_();
     const row = findRow_(sheet, String(req.email));
@@ -429,6 +437,7 @@ const ADMIN_ACTIONS = {
   'admin.photo': { roles: STAFF, run: adminPhoto_ },
   'admin.review': { roles: ['selector', 'admin'], write: true, run: adminReview_ },
   'admin.status': { roles: ['admin'], write: true, run: adminStatus_ },
+  'admin.expire': { roles: ['admin'], write: true, run: adminExpire_ },
   'admin.promote': { roles: ['admin'], write: true, run: adminPromote_ },
   'admin.values': { roles: ['admin'], write: true, run: adminValues_ },
   'admin.delete': { roles: ['admin'], write: true, run: adminDelete_ },
@@ -458,13 +467,25 @@ function systemColumns_() {
 
 function adminList_(req) {
   const columns = systemColumns_().concat(req.columns || []);
-  return { rows: applicants_(main_()).map(function (r) { return pick_(r.data, columns); }) };
+  const settings = settings_();
+  return { rows: applicants_(main_()).map(function (r) { return listed_(r.data, columns, settings); }) };
 }
 
 function adminDeleted_(req) {
   const columns = systemColumns_().concat(req.columns || []);
   const sheet = tab_(SpreadsheetApp.getActive(), DELETED_TAB, MAIN_BASE);
   return { rows: applicants_(sheet).map(function (r) { return pick_(r.data, columns); }).reverse() };
+}
+
+function lapsed_(data, settings) {
+  const by = deadline_(data, settings);
+  return settings.announce && statusOf_(data) === 'accepted' && !answerOf_(data) && !!by && today_() > by;
+}
+
+function listed_(data, columns, settings) {
+  const out = pick_(data, columns);
+  if (lapsed_(data, settings)) out[COL.answer] = ANSWER_TEXT.expired;
+  return out;
 }
 
 function one_(id) {
@@ -476,6 +497,7 @@ function one_(id) {
     const extra = readRow_(health, row);
     Object.keys(extra).forEach(function (k) { if (HEALTH_BASE.indexOf(k) < 0) data[k] = extra[k]; });
   }
+  if (lapsed_(data, settings_())) data[COL.answer] = ANSWER_TEXT.expired;
   return data;
 }
 
@@ -510,6 +532,8 @@ function adminReview_(req, actor) {
   const sheet = main_();
   const row = needRow_(sheet, req.id);
   const before = readRow_(sheet, row);
+  if ('baseScore' in req && (before[COL.score] || '') !== req.baseScore) fail_('review_changed');
+  if ('baseNotes' in req && (before[COL.notes] || '') !== req.baseNotes) fail_('review_changed');
   const patch = {};
   const notes = [];
   if ('score' in req) {
@@ -580,8 +604,25 @@ function setStatus_(id, next, rank, confirmBy, actor, action) {
 
 function adminStatus_(req, actor) {
   if (Object.keys(STATUS_TEXT).indexOf(req.status) < 0) fail_('bad_request');
+  const settings = settings_();
+  const current = statusOf_(readRow_(main_(), needRow_(main_(), String(req.id))));
+  if (req.status === 'accepted' && current !== 'accepted' && settings.announce && settings.confirmBy && settings.confirmBy < today_()) fail_('accept_late');
   setStatus_(String(req.id), req.status, Number(req.rank) || 0, '', actor);
   return { row: one_(req.id) };
+}
+
+function adminExpire_(req, actor) {
+  const sheet = main_();
+  const settings = settings_();
+  const late = applicants_(sheet).filter(function (r) { return lapsed_(r.data, settings); });
+  late.forEach(function (r) {
+    const patch = {};
+    patch[COL.answer] = ANSWER_TEXT.expired;
+    patch[COL.answerAt] = now_();
+    writeRow_(sheet, r.row, patch);
+  });
+  logs_(actor, late.map(function (r) { return { action: 'ปิดสิทธิ์ที่เลยกำหนด', target: r.data['เลขที่'], detail: 'ไม่ยืนยันภายใน ' + deadline_(r.data, settings) }; }));
+  return { ids: late.map(function (r) { return r.data['เลขที่']; }) };
 }
 
 function adminPromote_(req, actor) {
@@ -699,9 +740,45 @@ function adminSaveSettings_(req, actor) {
     if (typeof next[k] !== typeof DEFAULT_SETTINGS[k]) fail_('bad_request');
     if (next[k] !== old[k]) notes.push(k + ': ' + (old[k] === '' ? '-' : old[k]) + ' → ' + (next[k] === '' ? '-' : next[k]));
   });
+  if (next.announce && !old.announce && next.confirmBy && next.confirmBy < today_()) fail_('deadline_past');
   if (notes.length) {
     PropertiesService.getScriptProperties().setProperty('SETTINGS', JSON.stringify(next));
     log_(actor, 'แก้ตั้งค่าค่าย', '', notes.join('\n'));
   }
   return { settings: next };
+}
+
+function answers_(req) {
+  const sheet = main_();
+  const row = findRow_(sheet, String(req.email));
+  if (!row) fail_('not_found');
+  const data = readRow_(sheet, row);
+  if (!isOpen_(settings_())) fail_('closed');
+  if (decided_(statusOf_(data))) fail_('locked');
+  const record = one_(data['เลขที่']);
+  Object.keys(COL).forEach(function (k) { delete record[COL[k]]; });
+  return { ok: true, row: record };
+}
+
+function protectTabs_(book) {
+  const health = healthBook_(book);
+  [
+    [book, MAIN_TAB], [book, USERS_TAB], [book, DELETED_TAB], [book, LOG_TAB], [health, HEALTH_TAB], [health, HEALTH_DELETED_TAB],
+  ].forEach(function (pair) {
+    const sheet = pair[0].getSheetByName(pair[1]);
+    const guard = sheet.getProtections(SpreadsheetApp.ProtectionType.SHEET)[0] || sheet.protect();
+    guard.setDescription('แก้ผ่านหน้า /admin เท่านั้น');
+    guard.setWarningOnly(false);
+    guard.removeEditors(guard.getEditors());
+    if (guard.canDomainEdit()) guard.setDomainEdit(false);
+  });
+}
+
+function onEdit(e) {
+  if (!e || !e.range) return;
+  const sheet = e.range.getSheet();
+  const name = sheet.getName();
+  if ([MAIN_TAB, HEALTH_TAB, USERS_TAB, DELETED_TAB, HEALTH_DELETED_TAB].indexOf(name) < 0) return;
+  const id = e.range.getRow() > 1 ? sheet.getRange(e.range.getRow(), 1).getDisplayValue() : '';
+  log_({ email: (e.user && e.user.getEmail()) || 'เจ้าของชีต', role: 'แก้ในชีต' }, 'แก้ในชีตโดยตรง', id, 'แท็บ ' + name + ' ช่อง ' + e.range.getA1Notation());
 }

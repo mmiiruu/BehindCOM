@@ -12,6 +12,7 @@ export const GET = (req: NextRequest) =>
       grade: q.get("grade") ?? "all",
       province: q.get("province") ?? "all",
       duplicatesOnly: q.get("duplicates") === "1",
+      confirmation: (q.get("confirmation") ?? "all") as ApplicantQuery["confirmation"],
       sort: (q.get("sort") ?? "newest") as ApplicantQuery["sort"],
     });
     return { items, total: items.length };
