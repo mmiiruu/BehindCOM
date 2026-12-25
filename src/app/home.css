@@ -115,6 +115,7 @@
 .foot dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg); }
 .foot dt { font-size: var(--text-sm); color: var(--color-soft); }
 .foot dd { font-weight: 500; font-size: 1.125rem; overflow-wrap: anywhere; }
+.foot__staff { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-sm); color: var(--color-soft); }
 .foot > p { grid-column: 1 / -1; margin-top: var(--space-lg); font-size: var(--text-sm); color: var(--color-soft); }
 
 @media (hover: hover) and (pointer: fine) {
@@ -123,7 +124,7 @@
 
 @media (max-width: 56rem) {
   .nav { gap: var(--space-xs); }
-  .nav__links { display: none; }
+  .nav__links, .nav .nav__staff { display: none; }
   .nav .btn { margin-inline-start: auto; }
   .nav__toggle { display: block; }
   .hero h1 { display: grid; font-size: clamp(2.25rem, 11.2vw, 4.5rem); }

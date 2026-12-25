@@ -1,70 +1,40 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AdminShell } from "@/components/admin/AdminShell";
-import { adminService } from "@/lib/admin/service";
-import type { ApplicantRecord } from "@/lib/admin/types";
+import { useViewer } from "@/components/admin/AdminShell";
+import { Empty, Freshness, fullName, Head, Problem, Skeleton, when } from "@/components/admin/ui";
+import { useDeleted } from "@/lib/admin/data";
 
 export default function AdminDeletedPage() {
-  return <AdminShell>{() => <DeletedContent />}</AdminShell>;
-}
-
-function DeletedContent() {
-  const [items, setItems] = useState<ApplicantRecord[] | null>(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    adminService
-      .listDeleted()
-      .then((data) => active && setItems(data))
-      .catch((e) => active && setError(e instanceof Error ? e.message : "โหลดรายการไม่สำเร็จ"));
-    return () => {
-      active = false;
-    };
-  }, []);
+  const viewer = useViewer();
+  const { data: items, reload, ...state } = useDeleted();
+  if (viewer.known && viewer.role !== "admin") return <Empty title="หน้านี้สำหรับผู้ดูแลระบบ" />;
 
   return (
     <>
-      <div className="adm-head">
-        <div>
-          <h1>ใบสมัครที่ลบแล้ว</h1>
-          <p>ข้อมูลเต็มอยู่ในแท็บ &quot;ลบแล้ว&quot; ของ Google Sheet รูปอยู่ในโฟลเดอร์ย่อย &quot;ลบแล้ว&quot; ใน Drive</p>
-        </div>
-      </div>
-      {error ? (
-        <div className="adm-state adm-state--error">{error}</div>
-      ) : !items ? (
-        <div className="adm-state">กำลังโหลด...</div>
-      ) : items.length === 0 ? (
-        <div className="adm-state">ยังไม่มีใบสมัครที่ถูกลบ</div>
-      ) : (
+      <Head title="ที่ลบแล้ว" note={'คำตอบฉบับเต็มอยู่ในแท็บ "ลบแล้ว" ของ Google Sheet'}>
+        <Freshness {...state} reload={() => void reload()} />
+      </Head>
+      {items?.length ? (
         <div className="adm-table-wrap">
           <table className="adm-table">
-            <thead>
-              <tr>
-                <th>เลขที่</th>
-                <th>ชื่อ-นามสกุล</th>
-                <th>โรงเรียน</th>
-                <th>อีเมล</th>
-                <th>ลบเมื่อ</th>
-                <th>ลบโดย</th>
-              </tr>
-            </thead>
+            <thead><tr><th>ผู้สมัคร</th><th data-hide="phone">โรงเรียน</th><th>ลบเมื่อ</th></tr></thead>
             <tbody>
               {items.map((a) => (
                 <tr key={a.id}>
-                  <td>{a.id}</td>
-                  <td>{a.values.firstName} {a.values.lastName} ({a.values.nickname})</td>
-                  <td>{a.values.school}</td>
-                  <td>{a.email}</td>
-                  <td>{a.deletedAt}</td>
-                  <td>{a.deletedBy}</td>
+                  <td><b>{fullName(a)}</b><div className="adm-sub">{a.id} · {a.email}</div></td>
+                  <td data-hide="phone">{a.values.school}</td>
+                  <td>{when(a.deletedAt)}<div className="adm-sub">{a.deletedBy}</div></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      ) : items ? (
+        <Empty title="ยังไม่มีใบสมัครที่ถูกลบ"><p>ใบที่ลบจากหน้าผู้สมัครจะมาอยู่ที่นี่</p></Empty>
+      ) : state.error ? (
+        <Problem message={state.error} retry={() => void reload()} />
+      ) : (
+        <Skeleton rows={3} />
       )}
     </>
   );

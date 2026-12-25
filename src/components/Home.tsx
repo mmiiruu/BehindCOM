@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { CSSProperties } from "react";
 import { ApplyLink } from "@/components/ApplyLink";
 import { Found } from "@/components/Found";
@@ -126,6 +127,7 @@ export function Home({ look }: { look: Look }) {
               ))}
             </dl>
             <p>{camp.draftNote}</p>
+            <Link className="foot__staff" href="/admin">สำหรับทีมงานค่าย</Link>
           </footer>
           <div className="close__stage"><Scene place="close" look={look} /></div>
         </div>

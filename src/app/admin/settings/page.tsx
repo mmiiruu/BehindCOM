@@ -1,58 +1,48 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AdminShell } from "@/components/admin/AdminShell";
+import { useState } from "react";
+import { useViewer } from "@/components/admin/AdminShell";
+import { Head, Problem, Skeleton, when } from "@/components/admin/ui";
+import { update } from "@/lib/admin/cache";
+import { useSettings } from "@/lib/admin/data";
 import { adminService } from "@/lib/admin/service";
 import type { CampSettings } from "@/lib/admin/types";
 
 export default function AdminSettingsPage() {
-  return <AdminShell>{(user) => <SettingsContent canEdit={user.role === "admin"} />}</AdminShell>;
-}
-
-function SettingsContent({ canEdit }: { canEdit: boolean }) {
-  const [saved, setSaved] = useState<CampSettings | null>(null);
-  const [form, setForm] = useState<CampSettings | null>(null);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const { role, known } = useViewer();
+  const { data: saved, error, reload } = useSettings();
+  // เก็บเฉพาะช่องที่แก้ แล้วส่งไปแค่นั้น จะได้ไม่ทับช่องที่คนอื่นเพิ่งแก้
+  const [patch, setPatch] = useState<Partial<CampSettings>>({});
+  const [notice, setNotice] = useState<{ bad: boolean; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const canEdit = role === "admin";
 
-  useEffect(() => {
-    let active = true;
-    adminService
-      .getSettings()
-      .then((data) => {
-        if (!active) return;
-        setSaved(data);
-        setForm(data);
-      })
-      .catch((e) => active && setError(e instanceof Error ? e.message : "โหลดการตั้งค่าไม่สำเร็จ"));
-    return () => {
-      active = false;
-    };
-  }, []);
+  const head = <Head title="ตั้งค่าค่าย" note={known && !canEdit ? "ดูได้อย่างเดียว ผู้ดูแลระบบเท่านั้นที่แก้ได้" : "มีผลกับหน้าสมัครทันทีที่บันทึก"} />;
+  if (!saved) return <>{head}{error ? <Problem message={error} retry={() => void reload()} /> : <Skeleton rows={4} />}</>;
 
-  if (error) return <div className="adm-state adm-state--error">{error}</div>;
-  if (!saved || !form) return <div className="adm-state">กำลังโหลดการตั้งค่า...</div>;
-
-  const set = (patch: Partial<CampSettings>) => setForm({ ...form, ...patch });
-  const dirty = JSON.stringify(saved) !== JSON.stringify(form);
+  const form = { ...saved, ...patch };
+  const changed = Object.fromEntries(Object.entries(patch).filter(([k, v]) => saved[k as keyof CampSettings] !== v)) as Partial<CampSettings>;
+  const dirty = Object.keys(changed).length > 0;
+  const set = (p: Partial<CampSettings>) => {
+    setNotice(null);
+    setPatch({ ...patch, ...p });
+  };
 
   const save = async () => {
     setSaving(true);
-    setNotice("");
+    setNotice(null);
     try {
-      if (form.announce && !saved.announce) {
+      if (changed.announce) {
         const { byStatus } = await adminService.getDashboardStats();
         const undecided = byStatus.pending + byStatus.reviewing;
-        const warning = undecided ? `ยังมี ${undecided} คนที่ยังไม่ตัดสินผล ` : "";
-        if (!confirm(`${warning}เปิดประกาศผลแล้วน้องทุกคนจะเห็นผลของตัวเองทันที ยืนยันไหม`)) return;
+        if (!confirm(`${undecided ? `ยังมี ${undecided} คนที่ยังไม่ตัดสินผล ` : ""}เปิดประกาศผลแล้วน้องทุกคนจะเห็นผลของตัวเองทันที ยืนยันไหม`)) return;
       }
-      const next = await adminService.updateSettings(form);
-      setSaved(next);
-      setForm(next);
-      setNotice("บันทึกการตั้งค่าแล้ว");
+      const next = await adminService.updateSettings(changed);
+      update<CampSettings>("settings", () => next);
+      setPatch({});
+      setNotice({ bad: false, text: "บันทึกแล้ว" });
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
+      setNotice({ bad: true, text: e instanceof Error ? e.message : "บันทึกไม่สำเร็จ" });
     } finally {
       setSaving(false);
     }
@@ -60,43 +50,38 @@ function SettingsContent({ canEdit }: { canEdit: boolean }) {
 
   return (
     <>
-      <div className="adm-head">
-        <div>
-          <h1>ตั้งค่าค่าย</h1>
-          <p>{canEdit ? "มีผลกับหน้าสมัครทันทีที่บันทึก" : "ดูได้อย่างเดียว เฉพาะ Admin ที่แก้ได้"}</p>
-        </div>
-      </div>
-      <section className="adm-card">
-        <fieldset disabled={!canEdit || saving} style={{ border: 0, padding: 0, margin: 0 }}>
-          <label className="adm-check">
+      {head}
+      <fieldset className="adm-settings" disabled={!canEdit || saving}>
+        <section>
+          <h2>รับสมัคร</h2>
+          <label className="adm-switch">
+            <span>เปิดรับสมัคร<small>ปิดแล้วน้องจะส่งหรือแก้ใบสมัครไม่ได้</small></span>
             <input type="checkbox" role="switch" checked={form.open} onChange={(e) => set({ open: e.target.checked })} />
-            เปิดรับสมัคร
           </label>
-          <div className="adm-setting">
-            <label htmlFor="close-at">รับสมัครถึงวันที่</label>
-            <input id="close-at" className="adm-input" type="date" value={form.closeAt} onChange={(e) => set({ closeAt: e.target.value })} />
-            <p className="adm-sub">รับถึงสิ้นวันนั้นตามเวลาไทย ขยายเวลาได้โดยเลื่อนวัน เว้นว่าง = ปิดด้วยสวิตช์อย่างเดียว</p>
+          <label className="adm-date">
+            <span>วันสุดท้ายที่รับสมัคร<small>{form.closeAt ? `รับถึงสิ้นวันที่ ${when(form.closeAt)}` : "ยังไม่กำหนด จะรับไปจนกว่าจะปิดเอง"}</small></span>
+            <input className="adm-input" type="date" value={form.closeAt} onChange={(e) => set({ closeAt: e.target.value })} />
+          </label>
+        </section>
+        <section>
+          <h2>ประกาศผล</h2>
+          <label className="adm-switch">
+            <span>ให้น้องเห็นผล<small>ปิดไว้ น้องจะไม่เห็นผลแม้ตัดสินแล้ว</small></span>
+            <input type="checkbox" role="switch" checked={form.announce} onChange={(e) => set({ announce: e.target.checked })} />
+          </label>
+          <label className="adm-date">
+            <span>วันสุดท้ายที่ยืนยันสิทธิ์<small>{form.confirmBy ? `ยืนยันได้ถึงสิ้นวันที่ ${when(form.confirmBy)}` : "ยังไม่กำหนด ยืนยันได้เรื่อยๆ"}</small></span>
+            <input className="adm-input" type="date" value={form.confirmBy} onChange={(e) => set({ confirmBy: e.target.value })} />
+          </label>
+        </section>
+        {canEdit && (
+          <div className="adm-actions">
+            <button className="btn btn--small" type="button" disabled={!dirty} onClick={save}>{saving ? "กำลังบันทึก" : "บันทึกการตั้งค่า"}</button>
+            {dirty && !saving && <button className="btn btn--quiet btn--small" type="button" onClick={() => setPatch({})}>ยกเลิก</button>}
           </div>
-          <div className="adm-setting">
-            <label className="adm-check">
-              <input type="checkbox" role="switch" checked={form.announce} onChange={(e) => set({ announce: e.target.checked })} />
-              เปิดประกาศผล
-            </label>
-            <p className="adm-sub">ปิดอยู่ น้องจะยังไม่เห็นผลใดๆ แม้ตัดสินแล้ว</p>
-          </div>
-          <div className="adm-setting">
-            <label htmlFor="confirm-by">ยืนยันสิทธิ์ภายในวันที่</label>
-            <input id="confirm-by" className="adm-input" type="date" value={form.confirmBy} onChange={(e) => set({ confirmBy: e.target.value })} />
-            <p className="adm-sub">ยืนยันได้ถึงสิ้นวันนั้นตามเวลาไทย เว้นว่าง = ไม่มีกำหนด</p>
-          </div>
-          {canEdit && (
-            <button className="btn btn--small" type="button" disabled={!dirty || saving} onClick={save}>
-              {saving ? "กำลังบันทึก..." : "บันทึกการตั้งค่า"}
-            </button>
-          )}
-        </fieldset>
-        {notice && <p className="adm-sub" role="status">{notice}</p>}
-      </section>
+        )}
+      </fieldset>
+      {notice && <p className={notice.bad ? "adm-field-error" : "adm-sub"} role="status">{notice.text}</p>}
     </>
   );
 }

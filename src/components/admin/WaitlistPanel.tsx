@@ -24,8 +24,8 @@ export function WaitlistPanel({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <section className="adm-card" style={{ marginBottom: "var(--space-lg)" }}>
-      <div className="adm-card__head">
+    <section className="adm-note adm-note--act">
+      <div>
         <h2>เรียกตัวสำรอง</h2>
       </div>
       <div className="adm-row">

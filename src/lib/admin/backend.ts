@@ -32,7 +32,7 @@ export const refuse = (code: keyof typeof PROBLEMS) => new SheetError(code);
 
 const headers = { "cache-control": "private, no-store" };
 
-const owners = () =>
+export const owners = () =>
   (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
 
 export type Ask = <T>(action: string, body?: object) => Promise<T>;

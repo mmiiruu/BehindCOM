@@ -68,6 +68,9 @@ export function sessionCookie(sub: string, user: User, req: NextRequest) {
   };
 }
 
+/** หลังล็อกอินกลับได้เฉพาะหน้าสมัครหรือหน้าหลังบ้าน ไม่รับที่อยู่อื่น */
+const landing = (next?: string | null) => (next && /^\/admin(\/[A-Za-z0-9]+)*$/.test(next) ? next : "/register");
+
 /** เริ่มล็อกอิน: สุ่ม state กับ PKCE เก็บในคุกกี้อายุสั้น แล้วส่งไปหน้า Google */
 export function startLogin(req: NextRequest) {
   const state = b64(randomBytes(24));
@@ -89,16 +92,16 @@ export function startLogin(req: NextRequest) {
     url,
     cookie: {
       name: OAUTH_COOKIE,
-      value: sealed({ state, verifier, exp: Date.now() + 600_000 }),
+      value: sealed({ state, verifier, next: landing(req.nextUrl.searchParams.get("next")), exp: Date.now() + 600_000 }),
       options: { httpOnly: true, secure: secure(req), sameSite: "lax" as const, path: "/api/auth", maxAge: 600 },
     },
   };
 }
 
 /** กลับจาก Google: ตรวจ state แลก code เป็น id_token แล้วอ่านอีเมล */
-export async function finishLogin(req: NextRequest): Promise<{ sub: string; user: User } | null> {
+export async function finishLogin(req: NextRequest): Promise<{ sub: string; user: User; next: string } | null> {
   const q = req.nextUrl.searchParams;
-  const saved = unseal<{ state: string; verifier: string; exp: number }>(req.cookies.get(OAUTH_COOKIE)?.value);
+  const saved = unseal<{ state: string; verifier: string; next?: string; exp: number }>(req.cookies.get(OAUTH_COOKIE)?.value);
   const code = q.get("code");
   if (!saved || saved.exp < Date.now() || !code || q.get("state") !== saved.state) return null;
 
@@ -131,5 +134,5 @@ export async function finishLogin(req: NextRequest): Promise<{ sub: string; user
   const issuerOk = claims.iss === "https://accounts.google.com" || claims.iss === "accounts.google.com";
   if (!issuerOk || claims.aud !== id || !claims.exp || claims.exp * 1000 < Date.now()) return null;
   if (!claims.sub || !claims.email || claims.email_verified !== true) return null;
-  return { sub: claims.sub, user: { email: claims.email.toLowerCase(), name: claims.name ?? "" } };
+  return { sub: claims.sub, user: { email: claims.email.toLowerCase(), name: claims.name ?? "" }, next: landing(saved.next) };
 }

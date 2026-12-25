@@ -1,7 +1,9 @@
 "use client";
 
-import { useRef } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { camp } from "@/content";
+import { rememberStaff, wasStaff } from "@/lib/admin/cache";
 import { ApplyLink } from "./ApplyLink";
 
 const links = [
@@ -14,6 +16,22 @@ const links = [
 
 export function SiteNav() {
   const menu = useRef<HTMLDialogElement>(null);
+  const [staff, setStaff] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((me: { user: object | null; staff?: boolean }) => {
+        if (!me.user) rememberStaff(false);
+        if (live) setStaff(!!me.user && (!!me.staff || wasStaff()));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const items = links.map((l) => (
     <a key={l.href} href={l.href} onClick={() => menu.current?.close()}>
       {l.label}
@@ -24,6 +42,7 @@ export function SiteNav() {
     <header className="nav">
       <a className="wordmark" href="#top">{camp.name}</a>
       <nav className="nav__links" aria-label="เมนูหลัก">{items}</nav>
+      {staff && <Link className="btn btn--quiet btn--small nav__staff" href="/admin">หลังบ้าน</Link>}
       <ApplyLink className="btn--small">สมัคร</ApplyLink>
       <button className="nav__toggle" type="button" onClick={() => menu.current?.showModal()}>
         เมนู
@@ -31,7 +50,10 @@ export function SiteNav() {
       <dialog ref={menu} className="menu" aria-label="เมนู" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
         <div className="menu__in">
           <button className="menu__close" type="button" onClick={() => menu.current?.close()}>ปิด</button>
-          <nav aria-label="เมนูบนมือถือ">{items}</nav>
+          <nav aria-label="เมนูบนมือถือ">
+            {items}
+            {staff && <Link href="/admin">หลังบ้าน</Link>}
+          </nav>
         </div>
       </dialog>
     </header>

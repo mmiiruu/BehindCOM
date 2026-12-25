@@ -1,10 +1,10 @@
 import type { ApplicationStatus, Confirmation, UserRole } from "./types";
 
 export const ROLE_LABELS: Record<UserRole, string> = {
-  applicant: "ผู้สมัคร (Applicant)",
-  reader: "ผู้อ่านใบสมัคร (Reader)",
-  selector: "ผู้คัดเลือก (Selector)",
-  admin: "ผู้ดูแลระบบ (Admin)",
+  applicant: "ผู้สมัคร",
+  reader: "ผู้อ่านใบสมัคร",
+  selector: "ผู้คัดเลือก",
+  admin: "ผู้ดูแลระบบ",
 };
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {

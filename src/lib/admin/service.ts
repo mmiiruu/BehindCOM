@@ -1,3 +1,4 @@
+import { ApiError } from "./cache";
 import { mockAdminService } from "./mock";
 import type {
   AdminApiService,
@@ -24,7 +25,7 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error((body as { error?: string }).error ?? `คำขอล้มเหลว (HTTP ${res.status})`);
+    throw new ApiError(res.status, (body as { error?: string }).error ?? `คำขอล้มเหลว (HTTP ${res.status})`);
   }
   return body as T;
 }

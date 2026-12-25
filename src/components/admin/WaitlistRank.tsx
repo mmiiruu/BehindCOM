@@ -24,7 +24,7 @@ export function WaitlistRank({ applicant, onSaved }: { applicant: ApplicantRecor
   };
 
   return (
-    <div style={{ marginTop: "var(--space-md)" }}>
+    <div>
       <label className="adm-sub" htmlFor="rank-input">ลำดับตัวสำรอง (คนอื่นจะเลื่อนให้เอง)</label>
       <div className="adm-row">
         <input id="rank-input" className="adm-input" type="number" min={1} value={rank} onChange={(e) => setRank(e.target.value)} />

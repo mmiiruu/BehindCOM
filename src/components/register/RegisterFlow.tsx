@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormE
 import { Scene } from "@/components/Scene";
 import { camp } from "@/content";
 import { consents, display, isVisible, MONTHS, privacyDetail, problems, REVIEW_TITLE, steps, validate } from "@/form";
+import { clearAdminCache, rememberStaff } from "@/lib/admin/cache";
 import { clearDraft, getDraft, serverDraft, setDraft, subscribe } from "./draft";
 import { Blocks } from "./Blocks";
 import { FieldInput } from "./FieldInput";
@@ -194,6 +195,8 @@ export function RegisterFlow() {
   const signOut = async () => {
     if (Object.values(values).some(Boolean) && !confirm("ออกจากระบบแล้วข้อมูลที่กรอกไว้จะหายไป ออกเลยไหม")) return;
     if (mode === "google") await fetch("/api/auth/signout", { method: "POST" }).catch(() => {});
+    clearAdminCache();
+    rememberStaff(false);
     moved.current = true;
     clearDraft();
     history.replaceState(null, "", "/register");

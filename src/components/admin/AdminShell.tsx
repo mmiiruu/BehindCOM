@@ -2,162 +2,118 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { camp } from "@/content";
-import { canAccessAdmin, ROLE_LABELS } from "@/lib/admin/permissions";
+import { clearAdminCache, rememberStaff } from "@/lib/admin/cache";
+import { useSession } from "@/lib/admin/data";
 import { getMockPreviewRole, setMockPreviewRole } from "@/lib/admin/mock";
-import { adminService } from "@/lib/admin/service";
-import type { AdminSession, UserRole } from "@/lib/admin/types";
-import "@/app/admin/admin.css";
+import { canAccessAdmin, ROLE_LABELS } from "@/lib/admin/permissions";
+import type { UserRole } from "@/lib/admin/types";
+import { Icon, Problem } from "./ui";
 
-type Props = {
-  children: (session: NonNullable<AdminSession["user"]>, isMock: boolean) => ReactNode;
+type Viewer = { email: string; role: UserRole; known: boolean };
+const ViewerContext = createContext<Viewer>({ email: "", role: "reader", known: false });
+/** ระหว่างรอเช็กสิทธิ์ ให้ถือว่าดูได้อย่างเดียวไปก่อน */
+export const useViewer = () => useContext(ViewerContext);
+
+const NAV = [
+  { href: "/admin", label: "ภาพรวม", icon: "overview" },
+  { href: "/admin/applicants", label: "ผู้สมัคร", icon: "people" },
+  { href: "/admin/settings", label: "ตั้งค่าค่าย", icon: "settings" },
+  { href: "/admin/users", label: "ทีมงาน", icon: "key", adminOnly: true },
+  { href: "/admin/deleted", label: "ที่ลบแล้ว", icon: "trash", adminOnly: true },
+] as const;
+
+const ROLES: UserRole[] = ["admin", "selector", "reader", "applicant"];
+
+const signOut = async () => {
+  await fetch("/api/auth/signout", { method: "POST" }).catch(() => {});
+  clearAdminCache();
+  rememberStaff(false);
+  // โหลดใหม่ทั้งหน้า เพื่อไม่ให้ข้อมูลของน้องค้างอยู่ในแท็บ
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  location.assign("/");
 };
 
-const NAV_ITEMS = [
-  { href: "/admin", label: "ภาพรวม (Dashboard)" },
-  { href: "/admin/applicants", label: "ผู้สมัคร (Applicants)" },
-  { href: "/admin/users", label: "ผู้ใช้งาน (Users)" },
-  { href: "/admin/deleted", label: "ลบแล้ว (Deleted)", adminOnly: true },
-  { href: "/admin/settings", label: "ตั้งค่าค่าย (Settings)" },
-];
-
-export function AdminShell({ children }: Props) {
+export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const [session, setSession] = useState<AdminSession | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [previewRole, setPreviewRole] = useState<UserRole>(() => getMockPreviewRole());
-
-  const [reloadTick, setReloadTick] = useState(0);
-
-  const reload = () => {
-    setLoading(true);
-    setError("");
-    setReloadTick((t) => t + 1);
-  };
+  const { data: session, error, reload } = useSession();
+  const [preview, setPreview] = useState<UserRole>(() => getMockPreviewRole());
+  const user = session?.user;
+  const allowed = !!user && canAccessAdmin(user.role);
+  const login = `/api/auth/google?next=${encodeURIComponent(pathname)}`;
 
   useEffect(() => {
-    let active = true;
-    adminService
-      .getSession()
-      .then((s) => {
-        if (!active) return;
-        setSession(s);
-        setError("");
-      })
-      .catch((e) => {
-        if (!active) return;
-        setError(e instanceof Error ? e.message : "ไม่สามารถตรวจสอบสิทธิ์ผู้ใช้งานได้");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [reloadTick]);
-
-  const handleRoleSwitch = (nextRole: UserRole) => {
-    setMockPreviewRole(nextRole);
-    setPreviewRole(nextRole);
-    reload();
-  };
+    if (session && !session.isMock) rememberStaff(allowed);
+  }, [session, allowed]);
 
   return (
     <div className="adm">
-      <header className="adm-nav">
-        <Link className="adm-nav__brand" href="/admin">
-          <span>{camp.name}</span>
-          <span className="adm-nav__tag">ADMIN</span>
+      <header className="adm-side">
+        <Link className="adm-brand" href="/admin">
+          {camp.name}
+          <span>หลังบ้าน</span>
         </Link>
-        <nav className="adm-nav__links" aria-label="เมนูผู้ดูแลระบบ">
-          {NAV_ITEMS.filter((item) => !item.adminOnly || session?.user?.role === "admin").map((item) => {
-            const active =
-              item.href === "/admin"
-                ? pathname === "/admin"
-                : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-              >
-                {item.label}
+        <nav className="adm-nav" aria-label="เมนูหลังบ้าน">
+          {(!session || allowed) &&
+            NAV.filter((n) => !("adminOnly" in n) || user?.role === "admin").map((n) => (
+              <Link key={n.href} href={n.href} aria-current={(n.href === "/admin" ? pathname === n.href : pathname.startsWith(n.href)) ? "page" : undefined}>
+                <Icon name={n.icon} />
+                {n.label}
               </Link>
-            );
-          })}
+            ))}
         </nav>
-        <div className="adm-nav__right">
-          {session?.user && (
-            <div className="adm-nav__user">
-              <span>{session.user.email}</span>
-              <strong>({session.user.role})</strong>
-            </div>
+        <div className="adm-account">
+          {user && (
+            <p>
+              <span title={user.email}>{user.email}</span>
+              <b>{ROLE_LABELS[user.role]}</b>
+            </p>
           )}
-          <Link className="btn btn--quiet btn--small" href="/">
-            หน้าหลักค่าย
-          </Link>
+          <Link href="/"><Icon name="site" /><span>หน้าเว็บค่าย</span></Link>
+          {user && !session.isMock && <button type="button" onClick={signOut}><Icon name="out" /><span>ออกจากระบบ</span></button>}
         </div>
       </header>
 
-      {session?.isMock && (
-        <div className="adm-mock-bar" role="status">
-          <div>
-            <strong>โหมดข้อมูลตัวอย่าง (Mock Data):</strong>{" "}
-            แสดงข้อมูลจำลองสำหรับพัฒนา UI เท่านั้น การตรวจสอบสิทธิ์และการบันทึกข้อมูลจริงต้องเชื่อมต่อ Backend API
-          </div>
-          <label className="adm-mock-switch">
-            <span>จำลองบทบาท UI:</span>
-            <select
-              aria-label="จำลองบทบาท UI"
-              value={previewRole}
-              onChange={(e) => handleRoleSwitch(e.target.value as UserRole)}
-            >
-              <option value="admin">admin</option>
-              <option value="selector">selector</option>
-              <option value="reader">reader</option>
-              <option value="applicant">applicant</option>
-            </select>
-          </label>
-        </div>
-      )}
-
       <main className="adm-main">
-        {loading ? (
-          <div className="adm-state">กำลังตรวจสอบสิทธิ์และโหลดข้อมูล...</div>
-        ) : error ? (
-          <div className="adm-state adm-state--error">
-            <p>{error}</p>
-            <div className="adm-actions-row" style={{ justifyContent: "center" }}>
-              <button className="btn btn--quiet btn--small" type="button" onClick={reload}>
-                ลองใหม่
-              </button>
-            </div>
+        {session?.isMock && (
+          <div className="adm-note adm-mock">
+            <p>กำลังดูข้อมูลตัวอย่าง ยังไม่ได้ต่อกับชีตจริง</p>
+            <label>
+              ดูในบทบาท
+              <select
+                className="adm-select"
+                value={preview}
+                onChange={(e) => {
+                  setMockPreviewRole(e.target.value as UserRole);
+                  setPreview(e.target.value as UserRole);
+                  void reload();
+                }}
+              >
+                {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+              </select>
+            </label>
           </div>
-        ) : !session?.user ? (
+        )}
+        {session && !user ? (
           <div className="adm-state">
-            <p>กรุณาเข้าสู่ระบบก่อนเข้าใช้งานระบบจัดการค่าย</p>
-            <div className="adm-actions-row" style={{ justifyContent: "center" }}>
-              <Link className="btn btn--small" href="/register">
-                ไปหน้าเข้าสู่ระบบ
-              </Link>
+            <h1>เข้าสู่ระบบหลังบ้าน</h1>
+            <p>ใช้บัญชี Google ที่ผู้ดูแลระบบให้สิทธิ์ไว้</p>
+            <a className="btn btn--small" href={login}>เข้าสู่ระบบด้วย Google</a>
+          </div>
+        ) : session && user && !allowed ? (
+          <div className="adm-state">
+            <h1>บัญชีนี้ยังเข้าหลังบ้านไม่ได้</h1>
+            <p>{user.email} เป็นผู้สมัคร ถ้าเป็นทีมงาน ให้ผู้ดูแลระบบเปลี่ยนบทบาทให้ในหน้าทีมงาน แล้วกดเช็กอีกครั้ง</p>
+            <div className="adm-actions">
+              <button className="btn btn--small" type="button" onClick={() => void reload()}>เช็กอีกครั้ง</button>
+              {!session.isMock && <a className="btn btn--quiet btn--small" href={login}>ใช้บัญชีอื่น</a>}
             </div>
           </div>
-        ) : !canAccessAdmin(session.user.role) ? (
-          <div className="adm-state adm-state--error">
-            <p>
-              บัญชีของคุณมีสิทธิ์ <strong>{ROLE_LABELS[session.user.role]}</strong>{" "}
-              ซึ่งไม่สามารถเข้าถึงหน้าจัดการผู้สมัครได้
-            </p>
-            <div className="adm-actions-row" style={{ justifyContent: "center" }}>
-              <Link className="btn btn--quiet btn--small" href="/register">
-                กลับไปหน้าสมัครเข้าค่าย
-              </Link>
-            </div>
-          </div>
+        ) : !session && error ? (
+          <Problem message={error} retry={() => void reload()} />
         ) : (
-          children(session.user, session.isMock)
+          <ViewerContext value={{ email: user?.email ?? "", role: user?.role ?? "reader", known: !!user }}>{children}</ViewerContext>
         )}
       </main>
     </div>

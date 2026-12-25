@@ -53,13 +53,13 @@ export function AnswerEditor({ applicant, onClose, onSaved }: Props) {
   };
 
   return (
-    <section className="adm-card adm-edit" aria-label="แก้ไขคำตอบทุกช่อง">
-      <div className="adm-card__head">
-        <h2>แก้ไขคำตอบทุกช่อง</h2>
+    <section className="adm-edit" aria-label="แก้ไขคำตอบทุกช่อง">
+      <div>
+        <h2>แก้คำตอบ</h2>
       </div>
       {steps.map((s) => (
         <div key={s.title}>
-          <h3>{s.title}</h3>
+          <h3>{s.nav ?? s.title}</h3>
           <div className="adm-edit__grid">
             {s.fields.filter((f) => f.type !== "photo" && isVisible(f, values)).map((f) => (
               <div key={f.id} className={f.type === "textarea" ? "adm-edit__wide" : undefined}>
@@ -72,7 +72,7 @@ export function AnswerEditor({ applicant, onClose, onSaved }: Props) {
         </div>
       ))}
       {notice && <p className="adm-field-error" role="alert">{notice}</p>}
-      <div className="adm-actions-row">
+      <div className="adm-actions adm-edit__save">
         <button className="btn btn--small" type="button" disabled={saving} onClick={save}>
           {saving ? "กำลังบันทึก..." : "บันทึกคำตอบ"}
         </button>

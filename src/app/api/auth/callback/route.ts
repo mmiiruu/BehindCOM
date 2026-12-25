@@ -3,8 +3,8 @@ import { configured, finishLogin, OAUTH_COOKIE, origin, sessionCookie } from "@/
 import { recordLogin, sheetReady } from "@/lib/sheet";
 
 export async function GET(req: NextRequest) {
-  const back = (result?: string) => {
-    const res = NextResponse.redirect(`${origin(req)}/register${result ? `?login=${result}` : ""}`);
+  const back = (result?: string, path = "/register") => {
+    const res = NextResponse.redirect(`${origin(req)}${path}${result ? `?login=${result}` : ""}`);
     res.cookies.delete({ name: OAUTH_COOKIE, path: "/api/auth" });
     res.headers.set("cache-control", "no-store");
     return res;
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
 
   const result = await finishLogin(req).catch(() => null);
   if (!result) return back("failed");
-  const res = back();
+  const res = back(undefined, result.next);
   const c = sessionCookie(result.sub, result.user, req);
   res.cookies.set(c.name, c.value, c.options);
   if (sheetReady()) after(() => recordLogin(result.user).catch((e) => console.error("record login", e)));

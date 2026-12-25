@@ -23,12 +23,12 @@ export function ExpirePanel({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <section className="adm-card" style={{ marginBottom: "var(--space-lg)" }}>
-      <div className="adm-card__head">
+    <section className="adm-note adm-note--act">
+      <div>
         <h2>คนที่เลยกำหนดยืนยันสิทธิ์</h2>
       </div>
       <p className="adm-sub">ปิดสิทธิ์ก่อนเรียกตัวสำรองมาแทน เพื่อไม่ให้คนเดิมกลับมายืนยันได้ถ้าขยายวันภายหลัง</p>
-      <div className="adm-actions-row">
+      <div className="adm-actions">
         <button className="btn btn--small" type="button" disabled={saving} onClick={expire}>
           {saving ? "กำลังบันทึก..." : "ปิดสิทธิ์ทั้งหมด"}
         </button>
