@@ -1,6 +1,6 @@
 import { connection, type NextRequest } from "next/server";
 import { readSession } from "@/lib/auth";
-import { prepare, sheetReady, status, submit } from "@/lib/sheet";
+import { prepare, SheetError, sheetReady, status, submit } from "@/lib/sheet";
 
 const json = (body: object, init = 200) => Response.json(body, { status: init, headers: { "cache-control": "no-store" } });
 
@@ -38,6 +38,9 @@ export async function POST(req: NextRequest) {
   try {
     return json(await submit(user, checked.payload));
   } catch (e) {
+    if (e instanceof SheetError && e.code === "closed") return json({ error: "closed" }, 403);
+    if (e instanceof SheetError && e.code === "locked") return json({ error: "locked" }, 409);
+    if (e instanceof SheetError && (e.code === "stale" || e.code === "photo_missing")) return json({ error: e.code }, 409);
     console.error("apply submit", e);
     return json({ error: "unavailable" }, 502);
   }

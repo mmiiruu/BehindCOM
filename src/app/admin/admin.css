@@ -1,0 +1,129 @@
+/* หน้าจัดการค่าย ใช้ชุดสีและฟอนต์เดียวกับเว็บหลัก (globals.css) */
+.adm { min-height: 100svh; display: flex; flex-direction: column; background: var(--color-midnight); color: var(--color-ink); }
+
+.adm-nav { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--space-lg); height: var(--nav); padding-inline: var(--gutter); background: var(--color-midnight); border-bottom: 1px solid var(--color-indigo); }
+.adm-nav__brand { display: inline-flex; align-items: center; gap: var(--space-sm); text-decoration: none; font: 600 1.0625rem/1.4 var(--font-display); white-space: nowrap; }
+.adm-nav__tag { padding: 2px 8px; border-radius: var(--space-2xs); background: var(--color-dusk); color: var(--color-dawn); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; }
+.adm-nav__links { display: flex; align-items: center; gap: var(--space-md); margin-inline-start: var(--space-md); }
+.adm-nav__links a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--space-xs); color: var(--color-soft); text-decoration: none; font-size: var(--text-sm); transition: color 160ms ease; }
+.adm-nav__links a[aria-current="page"] { color: var(--color-ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--color-dawn); }
+.adm-nav__right { display: flex; align-items: center; gap: var(--space-sm); margin-inline-start: auto; }
+.adm-nav__user { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); color: var(--color-soft); }
+.adm-nav__user strong { color: var(--color-ink); font-weight: 500; }
+
+.adm-mock-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); padding: var(--space-xs) var(--gutter); background: var(--color-dusk); border-bottom: 1px solid var(--color-indigo); font-size: var(--text-sm); color: var(--color-soft); }
+.adm-mock-bar strong { color: var(--color-dawn); font-weight: 600; }
+.adm-mock-switch { display: flex; align-items: center; gap: var(--space-xs); }
+.adm-mock-switch select { min-height: 34px; padding: 0 var(--space-sm); border: 1px solid var(--color-dawn); border-radius: var(--space-2xs); background: var(--color-night); color: var(--color-ink); font-size: var(--text-sm); }
+
+.adm-main { flex: 1; width: 100%; max-width: calc(1280px + 2 * var(--gutter)); margin-inline: auto; padding: var(--space-xl) var(--gutter) var(--space-3xl); }
+.adm-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-md); margin-bottom: var(--space-xl); }
+.adm-head h1 { font-size: var(--text-h2); }
+.adm-head p { color: var(--color-soft); margin-top: var(--space-2xs); }
+
+/* การ์ดสรุปและกราฟ */
+.adm-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md); }
+.adm-stat { padding: var(--space-lg); border: 1px solid var(--color-indigo); border-radius: var(--radius); background: var(--color-night); }
+.adm-stat__label { font-size: var(--text-sm); color: var(--color-soft); }
+.adm-stat__value { margin-top: var(--space-xs); font: 600 clamp(1.75rem, 3vw, 2.5rem)/1.1 var(--font-display); color: var(--color-dawn); font-variant-numeric: tabular-nums; }
+.adm-stat__sub { margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-soft); }
+
+.adm-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg); margin-top: var(--space-xl); }
+.adm-card { padding: var(--space-lg); border: 1px solid var(--color-indigo); border-radius: var(--radius); background: var(--color-night); }
+.adm-card--mt { margin-top: var(--space-xl); }
+.adm-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); margin-bottom: var(--space-md); }
+.adm-card__head h2 { font-size: 1.25rem; }
+
+.adm-bars { display: grid; gap: var(--space-sm); }
+.adm-bar-row { display: grid; gap: var(--space-2xs); }
+.adm-bar-row__top { display: flex; justify-content: space-between; gap: var(--space-sm); font-size: var(--text-sm); }
+.adm-bar-row__track { height: 10px; border-radius: 999px; background: var(--color-dusk); overflow: hidden; }
+.adm-bar-row__fill { height: 100%; border-radius: 999px; background: var(--color-dawn); transition: width 240ms var(--ease-out); }
+
+/* ตัวกรองและตาราง */
+.adm-filters { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: var(--space-md); margin-bottom: var(--space-lg); }
+.adm-input, .adm-select, .adm-textarea { width: 100%; min-height: 46px; padding: var(--space-xs) var(--space-md); border: 1px solid var(--color-dawn); border-radius: var(--radius); background: var(--color-night); color: var(--color-ink); }
+.adm-textarea { min-height: 110px; resize: vertical; padding-block: var(--space-sm); }
+
+.adm-table-wrap { overflow-x: auto; border: 1px solid var(--color-indigo); border-radius: var(--radius); background: var(--color-night); }
+.adm-table { width: 100%; border-collapse: collapse; text-align: left; font-size: var(--text-sm); }
+.adm-table th, .adm-table td { padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--color-indigo); vertical-align: middle; }
+.adm-table th { color: var(--color-soft); font-weight: 500; white-space: nowrap; background: var(--color-dusk); }
+.adm-table tr:last-child td { border-bottom: 0; }
+.adm-table tbody tr:hover { background: rgba(48, 52, 115, 0.35); }
+
+/* Badge สถานะและบทบาท */
+.adm-badge { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 0.8125rem; font-weight: 500; white-space: nowrap; background: var(--color-dusk); color: var(--color-ink); border: 1px solid var(--color-indigo); }
+.adm-badge--accepted { background: rgba(132, 135, 191, 0.22); border-color: var(--color-dawn); color: var(--color-dawn); }
+.adm-badge--reviewing { background: var(--color-indigo); color: var(--color-ink); }
+.adm-badge--waitlist { background: var(--color-dusk); color: var(--color-soft); }
+.adm-badge--rejected { background: rgba(255, 176, 166, 0.14); border-color: var(--color-error); color: var(--color-error); }
+.adm-badge--pending { background: var(--color-night); color: var(--color-soft); }
+
+/* หน้ารายละเอียดผู้สมัคร */
+.adm-detail-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-xl); align-items: start; }
+.adm-detail-stack { display: grid; gap: var(--space-lg); }
+.adm-dl { display: grid; gap: var(--space-sm); }
+.adm-dl__row { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: var(--space-md); padding-top: var(--space-sm); border-top: 1px solid rgba(48, 52, 115, 0.6); }
+.adm-dl__row:first-child { padding-top: 0; border-top: 0; }
+.adm-dl dt { color: var(--color-soft); font-size: var(--text-sm); }
+.adm-dl dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.adm-qa-list { display: grid; gap: var(--space-md); }
+.adm-qa { padding: var(--space-md); border-radius: var(--radius); background: var(--color-dusk); }
+.adm-qa h3 { font-size: 1rem; color: var(--color-dawn); }
+.adm-qa p { margin-top: var(--space-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.adm-video-frame { margin-top: var(--space-sm); aspect-ratio: 16 / 9; width: 100%; border: 1px solid var(--color-indigo); border-radius: var(--radius); overflow: hidden; background: var(--color-midnight); }
+.adm-video-frame iframe { width: 100%; height: 100%; border: 0; }
+
+.adm-photo-box { display: flex; align-items: center; gap: var(--space-md); }
+.adm-photo-box img { width: 96px; height: 120px; object-fit: cover; border-radius: var(--space-2xs); border: 1px solid var(--color-indigo); }
+
+/* สถานะ Loading / Empty / Error */
+.adm-state { padding: var(--space-2xl) var(--space-lg); text-align: center; border: 1px dashed var(--color-indigo); border-radius: var(--radius); background: var(--color-night); color: var(--color-soft); }
+.adm-state--error { border-color: var(--color-error); color: var(--color-error); }
+.adm-actions-row { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-md); }
+.adm-danger { background: transparent; color: var(--color-error); box-shadow: inset 0 0 0 1px var(--color-error); }
+
+@media (hover: hover) and (pointer: fine) {
+  .adm-nav__links a:hover { color: var(--color-ink); }
+  .adm-danger:hover { background: rgba(255, 176, 166, 0.16); color: var(--color-error); }
+}
+
+@media (max-width: 64rem) {
+  .adm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adm-grid-2, .adm-detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .adm-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 40rem) {
+  .adm-nav { flex-wrap: wrap; height: auto; padding-block: var(--space-sm); }
+  .adm-nav__links { order: 3; width: 100%; margin-inline-start: 0; overflow-x: auto; }
+  .adm-stats, .adm-filters { grid-template-columns: minmax(0, 1fr); }
+  .adm-dl__row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
+}
+
+.adm-check { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; }
+.adm-check input { width: 20px; height: 20px; accent-color: var(--color-dawn); }
+.adm-sub { margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-soft); }
+.adm-badge--warn { border-color: var(--color-error); color: var(--color-error); }
+.adm-warn { margin-bottom: var(--space-lg); padding: var(--space-md) var(--space-lg); border: 1px solid var(--color-error); border-radius: var(--radius); }
+.adm-warn a { color: var(--color-dawn); }
+.adm-field-error { margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-error); }
+.adm-edit { margin-bottom: var(--space-lg); }
+.adm-edit h3 { margin: var(--space-lg) 0 var(--space-sm); font-size: 1.0625rem; }
+.adm-edit label { display: block; margin-bottom: var(--space-2xs); font-size: var(--text-sm); color: var(--color-soft); }
+.adm-edit__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md); }
+.adm-edit__wide { grid-column: 1 / -1; }
+.adm-log { display: grid; gap: var(--space-md); max-height: 480px; overflow-y: auto; }
+.adm-log li { list-style: none; padding-top: var(--space-sm); border-top: 1px solid var(--color-indigo); overflow-wrap: anywhere; }
+.adm-log li p { white-space: pre-line; }
+.adm-setting { display: grid; gap: var(--space-xs); padding-block: var(--space-md); border-top: 1px solid var(--color-indigo); }
+.adm-setting .adm-input { max-width: 240px; color-scheme: dark; }
+.adm-row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-sm); }
+.adm-row .adm-input { max-width: 200px; color-scheme: dark; }
+
+@media (max-width: 40rem) {
+  .adm-edit__grid { grid-template-columns: minmax(0, 1fr); }
+}

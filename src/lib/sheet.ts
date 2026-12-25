@@ -1,4 +1,6 @@
-import { consents, display, isVisible, steps, validate, type Values } from "@/form";
+import { consents, isVisible, steps, validate, type Values } from "@/form";
+import type { ApplyResult, ApplyRules } from "./apply";
+import { columnOf, toStored } from "./admin/fields";
 import type { User } from "./auth";
 
 /*
@@ -11,9 +13,15 @@ const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
 
 export const sheetReady = () => Boolean(process.env.APPS_SCRIPT_URL && process.env.APPS_SCRIPT_SECRET);
 
+export class SheetError extends Error {
+  constructor(readonly code: string) {
+    super(`Apps Script: ${code}`);
+  }
+}
+
 type Reply = { ok: boolean; error?: string; [k: string]: unknown };
 
-async function call(body: object): Promise<Reply> {
+export async function call(body: object): Promise<Reply> {
   // Apps Script ตอบ POST ด้วยการ redirect ไปหน้าผลลัพธ์ fetch ตามไปให้เอง
   const res = await fetch(process.env.APPS_SCRIPT_URL!, {
     method: "POST",
@@ -30,22 +38,29 @@ async function call(body: object): Promise<Reply> {
   } catch {
     throw new Error(`Apps Script ตอบไม่ใช่ JSON (HTTP ${res.status}) ตรวจว่า deploy เป็น Web app ที่ทุกคนเข้าถึงได้`);
   }
-  if (!reply.ok) throw new Error(`Apps Script: ${reply.error}`);
+  if (!reply.ok) throw new SheetError(String(reply.error));
   return reply;
 }
 
-export type Status = { submitted: false } | { submitted: true; id: string; at: string };
+export type Status = ApplyRules & ({ submitted: false } | { submitted: true; id: string; at: string });
+
+const rules = (r: Reply): ApplyRules => ({
+  open: r.open !== false,
+  closeAt: String(r.closeAt ?? ""),
+  canEdit: r.canEdit !== false,
+  result: (r.result as ApplyResult | null | undefined) ?? null,
+});
 
 export async function status(user: User): Promise<Status> {
   const r = await call({ action: "status", email: user.email });
-  return r.submitted ? { submitted: true, id: String(r.id), at: String(r.at) } : { submitted: false };
+  return { ...rules(r), ...(r.submitted ? { submitted: true, id: String(r.id), at: String(r.at) } : { submitted: false }) };
 }
 
 export type Problem = { field: string; message: string };
 
 /** ตรวจซ้ำฝั่งเซิร์ฟเวอร์ ไม่เชื่อข้อมูลจากเบราว์เซอร์ แล้วแปลงเป็นแถวสำหรับชีต */
 export function prepare(input: unknown): { problem: Problem } | { payload: object } {
-  const body = (input ?? {}) as { values?: unknown; consents?: unknown; photo?: unknown };
+  const body = (input ?? {}) as { values?: unknown; consents?: unknown; photo?: unknown; keepPhoto?: unknown; base?: unknown };
   const raw = (body.values && typeof body.values === "object" ? body.values : {}) as Record<string, unknown>;
   const given = (body.consents && typeof body.consents === "object" ? body.consents : {}) as Record<string, unknown>;
 
@@ -57,27 +72,29 @@ export function prepare(input: unknown): { problem: Problem } | { payload: objec
 
   const photo = typeof body.photo === "string" ? body.photo : "";
   const fields: { label: string; value: string; sensitive: boolean }[] = [];
+  let keepPhoto: string | undefined;
   let photoField: { label: string; data: string } | undefined;
 
   for (const s of steps) for (const f of s.fields) {
     if (f.type === "photo") {
-      const message = validate(f, values, photo ? "photo" : "");
+      const message = validate(f, values, photo || body.keepPhoto === true ? "photo" : "");
       if (message) return { problem: { field: f.id, message } };
+      if (body.keepPhoto === true) keepPhoto = columnOf(f);
       if (photo) {
         const bytes = Buffer.from(photo, "base64");
         const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
         if (!jpeg || bytes.length > MAX_PHOTO_BYTES) return { problem: { field: f.id, message: "รูปนี้ใช้ไม่ได้ ลองเลือกรูปอื่น" } };
-        photoField = { label: f.column ?? f.label, data: bytes.toString("base64") };
+        keepPhoto = undefined;
+        photoField = { label: columnOf(f), data: bytes.toString("base64") };
       }
       continue;
     }
-    const message = validate(f, values);
+    const message = validate(f, values) || (f.type === "birthdate" && !/^\d{1,2}\/\d{1,2}\/25\d{2}$/.test(values[f.id]) ? f.missing : "");
     if (message) return { problem: { field: f.id, message } };
     // ช่องที่ซ่อนอยู่ส่งค่าว่าง ส่งฉบับแก้ไขแล้วคำตอบเก่าจะถูกล้าง เบอร์โทรเก็บเป็นตัวเลขล้วน
     const shown = isVisible(f, values) ? values[f.id] : "";
-    const value = f.type === "tel" ? shown.replace(/[\s-]/g, "") : shown;
-    if (value && f.options && !f.options.includes(value)) return { problem: { field: f.id, message: f.missing } };
-    fields.push({ label: f.column ?? f.label, value: display(f, value), sensitive: !!f.sensitive });
+    if (shown && f.options && !f.options.includes(shown)) return { problem: { field: f.id, message: f.missing } };
+    fields.push({ label: columnOf(f), value: toStored(f, shown), sensitive: !!f.sensitive });
   }
 
   for (const c of consents) if (!c.optional && given[c.id] !== true) return { problem: { field: c.id, message: "ต้องยินยอมข้อนี้ก่อนส่ง" } };
@@ -86,6 +103,8 @@ export function prepare(input: unknown): { problem: Problem } | { payload: objec
     payload: {
       fields,
       photo: photoField,
+      keepPhoto,
+      base: typeof body.base === "string" ? body.base : undefined,
       consents: consents.map((c) => ({ label: c.short, given: given[c.id] === true })),
     },
   };
@@ -94,4 +113,18 @@ export function prepare(input: unknown): { problem: Problem } | { payload: objec
 export async function submit(user: User, payload: object) {
   const r = await call({ action: "submit", email: user.email, name: user.name, ...payload });
   return { id: String(r.id), at: String(r.at), updated: !!r.updated };
+}
+
+export async function answer(user: User, decision: "confirmed" | "declined") {
+  const r = await call({ action: "confirm", email: user.email, answer: decision });
+  return { result: r.result as ApplyResult };
+}
+
+export async function recordLogin(user: User) {
+  await call({ action: "login", user });
+}
+
+export async function savedAnswers(user: User) {
+  const r = await call({ action: "answers", email: user.email });
+  return r.row as Record<string, string>;
 }
