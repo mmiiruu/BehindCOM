@@ -47,7 +47,7 @@ export default function AdminApplicantsPage() {
         </label>
         <select className="adm-select" aria-label="กรองตามชั้นเรียน" value={filters.grade} onChange={(e) => change({ grade: e.target.value })}>
           <option value="all">ทุกชั้นเรียน</option>
-          {["ม.4", "ม.5", "ม.6", "เทียบเท่า"].map((g) => <option key={g}>{g}</option>)}
+          {["ม.3", "ม.4", "ม.5", "เทียบเท่า"].map((g) => <option key={g}>{g}</option>)}
         </select>
         {provinceOptions.length > 0 && (
           <select className="adm-select" aria-label="กรองตามจังหวัด" value={filters.province} onChange={(e) => change({ province: e.target.value })}>

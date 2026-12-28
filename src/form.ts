@@ -67,7 +67,7 @@ export const steps: Step[] = [
       { id: "line", label: "LINE ID", type: "text", optional: true, maxLength: 60, hint: "ใช้ติดต่อเมื่อโทรไม่ติด", missing: "" },
       { id: "school", heading: "การเรียน", label: "โรงเรียน", type: "text", half: true, autoComplete: "organization", maxLength: 100, missing: "กรอกชื่อโรงเรียน" },
       { id: "province", label: "จังหวัดของโรงเรียน", type: "select", half: true, options: PROVINCES, missing: "เลือกจังหวัด" },
-      { id: "grade", label: "ชั้นเรียน", type: "choice", options: ["ม.4", "ม.5", "ม.6", "เทียบเท่า"], missing: "เลือกชั้นเรียน" },
+      { id: "grade", label: "ชั้นเรียน", type: "choice", options: ["ม.3", "ม.4", "ม.5", "เทียบเท่า"], missing: "เลือกชั้นเรียน" },
       { id: "track", label: "แผนการเรียน", type: "select", options: ["วิทย์-คณิต", "วิทย์-คอม", "ศิลป์-คำนวณ", "ศิลป์-ภาษา", "สายอาชีพ", "อื่นๆ"], missing: "เลือกแผนการเรียน" },
       { id: "coding", label: "เคยเขียนโปรแกรมไหม", type: "choice", options: ["ไม่เคย", "เคยลองนิดหน่อย", "เขียนเป็นประจำ"], missing: "เลือกข้อที่ตรงกับน้อง" },
       { id: "guardianName", heading: "ผู้ปกครอง", label: "ชื่อและนามสกุลผู้ปกครอง", column: "ชื่อผู้ปกครอง", type: "text", maxLength: 100, missing: "กรอกชื่อผู้ปกครอง" },
