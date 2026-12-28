@@ -1,11 +1,9 @@
 import Link from "next/link";
+import type { ComponentProps } from "react";
 import { camp } from "@/content";
 
-export function ApplyLink({ className = "", children = "สมัครเข้าค่าย" }: { className?: string; children?: string }) {
+/** ลิงก์ไปใบสมัคร ถ้า camp.applyUrl เป็นเว็บนอกจะเปิดแท็บใหม่ */
+export function ApplyLink(props: Omit<ComponentProps<"a">, "href">) {
   const url = camp.applyUrl;
-  return url.startsWith("/") ? (
-    <Link className={`btn ${className}`} href={url}>{children}</Link>
-  ) : (
-    <a className={`btn ${className}`} href={url} target="_blank" rel="noopener noreferrer">{children}</a>
-  );
+  return url.startsWith("/") ? <Link {...props} href={url} /> : <a {...props} href={url} target="_blank" rel="noopener noreferrer" />;
 }

@@ -24,15 +24,15 @@ export function WaitlistRank({ applicant, onSaved }: { applicant: ApplicantRecor
   };
 
   return (
-    <div>
-      <label className="adm-sub" htmlFor="rank-input">ลำดับตัวสำรอง (คนอื่นจะเลื่อนให้เอง)</label>
+    <div className="adm-rank">
       <div className="adm-row">
-        <input id="rank-input" className="adm-input" type="number" min={1} value={rank} onChange={(e) => setRank(e.target.value)} />
-        <button className="btn btn--small" type="button" disabled={saving} onClick={save}>
-          {saving ? "กำลังบันทึก..." : "บันทึกลำดับ"}
-        </button>
+        <label>
+          <span className="field__label">ลำดับตัวสำรอง (คนอื่นจะเลื่อนให้เอง)</span>
+          <input className="input" type="number" min={1} value={rank} onChange={(e) => setRank(e.target.value)} />
+        </label>
+        <button className="button button--small" type="button" disabled={saving} onClick={save}>{saving ? "กำลังบันทึก…" : "บันทึกลำดับ"}</button>
       </div>
-      {error && <p className="adm-field-error" role="alert">{error}</p>}
+      {error && <p className="field__error" role="alert">{error}</p>}
     </div>
   );
 }

@@ -1,21 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Anuphan, Chakra_Petch } from "next/font/google";
 import { camp } from "@/content";
+import { fontVariables } from "./fonts";
 import "./globals.css";
 
-const display = Chakra_Petch({ variable: "--font-chakra", subsets: ["thai", "latin"], weight: ["500", "600"] });
-const body = Anuphan({ variable: "--font-anuphan", subsets: ["thai", "latin"] });
-
 export const metadata: Metadata = {
-  title: { default: `${camp.name} เปิดรับสมัคร`, template: `%s | ${camp.name}` },
-  description: `${camp.hero.lead} ${camp.hero.date}`,
+  title: { default: `${camp.name} — ${camp.nameEn}`, template: `%s — ${camp.name}` },
+  description: camp.description,
 };
 
-export const viewport: Viewport = { themeColor: "#0d0d0d", colorScheme: "dark" };
+export const viewport: Viewport = { themeColor: "#14174a" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="th" className={`${display.variable} ${body.variable}`}>
+    // data-scroll-behavior: เปลี่ยนหน้าให้ขึ้นบนสุดทันที ไม่ไหลขึ้นช้าๆ ตาม scroll-behavior: smooth
+    <html lang="th" className={fontVariables} data-scroll-behavior="smooth">
       <body>{children}</body>
     </html>
   );

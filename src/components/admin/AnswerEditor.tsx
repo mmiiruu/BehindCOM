@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { isVisible, steps, type Field } from "@/form";
 import { planEdit } from "@/lib/admin/fields";
 import { adminService } from "@/lib/admin/service";
@@ -13,6 +13,7 @@ export function AnswerEditor({ applicant, onClose, onSaved }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
+  const box = useRef<HTMLElement>(null);
 
   const save = async () => {
     const { changed, next, problems } = planEdit(applicant.values, values);
@@ -20,7 +21,7 @@ export function AnswerEditor({ applicant, onClose, onSaved }: Props) {
     const first = Object.keys(problems)[0];
     if (first) {
       setNotice(`ยังเหลือ ${Object.keys(problems).length} ช่องที่ต้องแก้`);
-      document.getElementById(`answer-${first}`)?.focus();
+      box.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
       return;
     }
     if (!changed.length) return onClose();
@@ -36,49 +37,44 @@ export function AnswerEditor({ applicant, onClose, onSaved }: Props) {
 
   const input = (f: Field) => {
     const common = {
-      id: `answer-${f.id}`,
+      name: f.id,
+      className: "input",
+      autoComplete: "off",
       value: values[f.id] ?? "",
       "aria-invalid": !!errors[f.id],
       onChange: (e: { target: { value: string } }) => setValues((v) => ({ ...v, [f.id]: e.target.value })),
     };
-    if (f.type === "textarea") return <textarea {...common} className="adm-textarea" maxLength={f.maxLength} />;
+    if (f.type === "textarea") return <textarea {...common} rows={5} maxLength={f.maxLength} />;
     if (f.options)
       return (
-        <select {...common} className="adm-select">
+        <select {...common}>
           <option value="">ไม่ได้ระบุ</option>
           {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
         </select>
       );
-    return <input {...common} className="adm-input" maxLength={f.maxLength} placeholder={f.type === "birthdate" ? "วัน/เดือน/ปี พ.ศ. เช่น 14/5/2552" : undefined} />;
+    return <input {...common} maxLength={f.maxLength} placeholder={f.type === "birthdate" ? "วัน/เดือน/ปี พ.ศ. เช่น 14/5/2552" : undefined} />;
   };
 
   return (
-    <section className="adm-edit" aria-label="แก้ไขคำตอบทุกช่อง">
-      <div>
-        <h2>แก้คำตอบ</h2>
-      </div>
+    <section ref={box} aria-label="แก้ไขคำตอบทุกช่อง">
       {steps.map((s) => (
-        <div key={s.title}>
-          <h3>{s.nav ?? s.title}</h3>
-          <div className="adm-edit__grid">
+        <section className="card" key={s.title}>
+          <h2 className="card__title">{s.nav ?? s.title}</h2>
+          <div className="form-grid">
             {s.fields.filter((f) => f.type !== "photo" && isVisible(f, values)).map((f) => (
-              <div key={f.id} className={f.type === "textarea" ? "adm-edit__wide" : undefined}>
-                <label htmlFor={`answer-${f.id}`}>{f.label}</label>
+              <label key={f.id} className={`field field--${f.type === "textarea" ? "l" : "m"}${errors[f.id] ? " has-error" : ""}`}>
+                <span className="field__label">{f.label}</span>
                 {input(f)}
-                {errors[f.id] && <p className="adm-field-error">{errors[f.id]}</p>}
-              </div>
+                {errors[f.id] && <span className="field__error">{errors[f.id]}</span>}
+              </label>
             ))}
           </div>
-        </div>
+        </section>
       ))}
-      {notice && <p className="adm-field-error" role="alert">{notice}</p>}
-      <div className="adm-actions adm-edit__save">
-        <button className="btn btn--small" type="button" disabled={saving} onClick={save}>
-          {saving ? "กำลังบันทึก..." : "บันทึกคำตอบ"}
-        </button>
-        <button className="btn btn--quiet btn--small" type="button" disabled={saving} onClick={onClose}>
-          ยกเลิก
-        </button>
+      <div className="form-actions adm-save">
+        <p className="save-state is-error" role="alert">{notice}</p>
+        <button className="button button--quiet" type="button" disabled={saving} onClick={onClose}>ยกเลิก</button>
+        <button className="button button--primary" type="button" disabled={saving} onClick={save}>{saving ? "กำลังบันทึก…" : "บันทึกคำตอบ"}</button>
       </div>
     </section>
   );

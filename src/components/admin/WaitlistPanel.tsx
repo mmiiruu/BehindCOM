@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ask } from "@/components/Feedback";
 import { adminService } from "@/lib/admin/service";
 
 export function WaitlistPanel({ onDone }: { onDone: () => void }) {
@@ -9,7 +10,7 @@ export function WaitlistPanel({ onDone }: { onDone: () => void }) {
   const [notice, setNotice] = useState("");
 
   const promote = async () => {
-    if (!confirm("เลื่อนตัวสำรองลำดับ 1 เป็นผ่านการคัดเลือกใช่ไหม")) return;
+    if (!(await ask({ title: "เรียกตัวสำรองลำดับ 1?", text: "ผลของน้องจะเปลี่ยนเป็นผ่านการคัดเลือก", ok: "เรียกตัวสำรอง" }))) return;
     setSaving(true);
     setNotice("");
     try {
@@ -24,20 +25,16 @@ export function WaitlistPanel({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <section className="adm-note adm-note--act">
-      <div>
-        <h2>เรียกตัวสำรอง</h2>
-      </div>
+    <section className="card adm-act">
+      <h2 className="card__title">เรียกตัวสำรอง</h2>
       <div className="adm-row">
-        <div>
-          <label className="adm-sub" htmlFor="promote-by">ให้ยืนยันภายใน (ไม่ใส่ = ใช้วันของค่าย)</label>
-          <input id="promote-by" className="adm-input" type="date" value={confirmBy} onChange={(e) => setConfirmBy(e.target.value)} />
-        </div>
-        <button className="btn btn--small" type="button" disabled={saving} onClick={promote}>
-          {saving ? "กำลังบันทึก..." : "เรียกลำดับถัดไป"}
-        </button>
+        <label>
+          <span className="field__label">ให้ยืนยันภายใน (ไม่ใส่ = ใช้วันของค่าย)</span>
+          <input className="input" type="date" value={confirmBy} onChange={(e) => setConfirmBy(e.target.value)} />
+        </label>
+        <button className="button button--primary" type="button" disabled={saving} onClick={promote}>{saving ? "กำลังบันทึก…" : "เรียกลำดับถัดไป"}</button>
       </div>
-      {notice && <p className="adm-sub" role="status">{notice}</p>}
+      {notice && <p className="field__hint" role="status">{notice}</p>}
     </section>
   );
 }

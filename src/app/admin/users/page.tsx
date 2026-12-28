@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useViewer } from "@/components/admin/AdminShell";
-import { Empty, Freshness, Head, Problem, Skeleton, when } from "@/components/admin/ui";
+import { Empty, Freshness, Head, Loading, Problem, when } from "@/components/admin/ui";
+import { ask } from "@/components/Feedback";
 import { update } from "@/lib/admin/cache";
 import { useUsers } from "@/lib/admin/data";
 import { canManageUsers, ROLE_DESCRIPTIONS, ROLE_LABELS } from "@/lib/admin/permissions";
@@ -20,10 +21,13 @@ export default function AdminUsersPage() {
   const [saving, setSaving] = useState("");
 
   if (viewer.known && !canManageUsers(viewer.role))
-    return <Empty title="หน้านี้สำหรับผู้ดูแลระบบ"><p>ถ้าต้องการเปลี่ยนบทบาทของใคร ให้แจ้งผู้ดูแลระบบ</p></Empty>;
+    return <Empty title="หน้านี้สำหรับผู้ดูแลระบบ"><p className="card__sub">ถ้าต้องการเปลี่ยนบทบาทของใคร ให้แจ้งผู้ดูแลระบบ</p></Empty>;
 
   const changeRole = async (user: AdminUser, role: UserRole) => {
-    if (role === "admin" && !confirm(`ให้ ${user.email} เป็นผู้ดูแลระบบใช่ไหม จะลบใบสมัคร ตัดสินผล และเปลี่ยนบทบาทคนอื่นได้`)) return;
+    if (role === "admin") {
+      const sure = await ask({ title: "ให้เป็นผู้ดูแลระบบ?", text: `${user.email} จะลบใบสมัคร ตัดสินผล และเปลี่ยนบทบาทคนอื่นได้`, ok: "ให้สิทธิ์" });
+      if (!sure) return;
+    }
     setSaving(user.id);
     setNotice("");
     try {
@@ -47,31 +51,31 @@ export default function AdminUsersPage() {
       <Head title="ทีมงาน" note="ให้เพื่อนเข้าสู่ระบบที่เว็บนี้ก่อน 1 ครั้ง ชื่อจึงจะขึ้นให้เลือกบทบาท">
         <Freshness {...state} reload={() => void reload()} />
       </Head>
-      <div className="adm-filters">
-        <input className="adm-input" type="search" aria-label="ค้นหาบัญชี" placeholder="ชื่อหรืออีเมล" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <p className="adm-sub" role="status">{notice}</p>
+      <div className="toolbar">
+        <input className="input input--search" type="search" aria-label="ค้นหาบัญชี" placeholder="ชื่อหรืออีเมล" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <p className="count" role="status">{notice}</p>
       </div>
       {shown?.length ? (
-        <div className="adm-table-wrap">
-          <table className="adm-table">
-            <thead><tr><th>บัญชี</th><th>บทบาท</th><th data-hide="phone">เข้าล่าสุด</th></tr></thead>
+        <div className="table-wrap">
+          <table className="table table--still">
+            <thead><tr><th scope="col">บัญชี</th><th scope="col">บทบาท</th><th scope="col">เข้าล่าสุด</th></tr></thead>
             <tbody>
               {shown.map((u) => {
                 const self = u.email.toLowerCase() === viewer.email.toLowerCase();
                 return (
                   <tr key={u.id}>
-                    <td><b>{u.name || u.email}</b><div className="adm-sub">{u.email}</div></td>
+                    <td className="who"><b>{u.name || u.email}</b><small>{u.email}</small></td>
                     <td>
                       {self ? (
-                        <>{ROLE_LABELS[u.role]} <span className="adm-sub">(คุณ)</span></>
+                        <>{ROLE_LABELS[u.role]} <span className="field__hint">(คุณ)</span></>
                       ) : (
-                        <select className="adm-select" aria-label={`บทบาทของ ${u.email}`} value={u.role} disabled={!viewer.known || !!saving} onChange={(e) => changeRole(u, e.target.value as UserRole)}>
+                        <select className="input" aria-label={`บทบาทของ ${u.email}`} value={u.role} disabled={!viewer.known || !!saving} onChange={(e) => changeRole(u, e.target.value as UserRole)}>
                           {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
                         </select>
                       )}
-                      {saving === u.id && <span className="adm-sub"> กำลังบันทึก</span>}
+                      {saving === u.id && <span className="field__hint"> กำลังบันทึก</span>}
                     </td>
-                    <td data-hide="phone">{when(u.lastLoginAt)}</td>
+                    <td>{when(u.lastLoginAt)}</td>
                   </tr>
                 );
               })}
@@ -83,11 +87,11 @@ export default function AdminUsersPage() {
       ) : state.error ? (
         <Problem message={state.error} retry={() => void reload()} />
       ) : (
-        <Skeleton rows={4} />
+        <Loading />
       )}
-      <section className="adm-roles">
-        <h2>แต่ละบทบาททำอะไรได้</h2>
-        <dl>{ROLES.map((r) => <div key={r}><dt>{ROLE_LABELS[r]}</dt><dd>{ROLE_DESCRIPTIONS[r]}</dd></div>)}</dl>
+      <section className="card adm-roles">
+        <h2 className="card__title">แต่ละบทบาททำอะไรได้</h2>
+        <dl className="summary">{ROLES.map((r) => <Fragment key={r}><dt>{ROLE_LABELS[r]}</dt><dd>{ROLE_DESCRIPTIONS[r]}</dd></Fragment>)}</dl>
       </section>
     </>
   );

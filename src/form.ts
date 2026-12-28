@@ -41,6 +41,8 @@ export type Step = {
   title: string;
   /** ชื่อในเมนู ถ้าไม่ใส่จะใช้ title */
   nav?: string;
+  /** ป้ายภาษาอังกฤษมุมขวาของหัวข้อ */
+  en?: string;
   intro: string;
   /** ข้อมูลส่วนตัว ไม่เก็บค้างไว้ในเครื่องหลังปิดแท็บ */
   personal?: boolean;
@@ -56,6 +58,7 @@ const LONG_MAX = 3000;
 export const steps: Step[] = [
   {
     title: "ข้อมูลส่วนตัว",
+    en: "ABOUT YOU",
     intro: "ใช้ชื่อจริงตามบัตรประชาชน ข้ามไปดูโจทย์ก่อนแล้วค่อยกลับมากรอกก็ได้",
     personal: true,
     fields: [
@@ -77,6 +80,7 @@ export const steps: Step[] = [
   },
   {
     title: "ข้อความลับใน Dream Lab",
+    en: "CHALLENGE 1",
     nav: "โจทย์ 1 ข้อความลับใน Dream Lab",
     intro: "โจทย์วิชาการ ข้อ 1 จาก 5 บังคับทำ",
     blocks: [
@@ -93,6 +97,7 @@ export const steps: Step[] = [
   },
   {
     title: "Operation Zero Noise กอบกู้ระบบ AI ก่อนล่มสลาย",
+    en: "CHALLENGE 2",
     nav: "โจทย์ 2 Operation Zero Noise",
     intro: "โจทย์วิชาการ ข้อ 2 จาก 5 บังคับทำ",
     blocks: [
@@ -122,6 +127,7 @@ export const steps: Step[] = [
   },
   {
     title: "เล่าเรื่องที่น้องรู้ให้พี่ฟัง",
+    en: "CHALLENGE 3",
     nav: "โจทย์ 3 เล่าเรื่องที่น้องรู้",
     intro: "โจทย์วิชาการ ข้อ 3 จาก 5 บังคับทำ",
     blocks: [
@@ -135,6 +141,7 @@ export const steps: Step[] = [
   },
   {
     title: "เว็บพี่มีไรแปลกๆ",
+    en: "CHALLENGE 4",
     nav: "โจทย์ 4 เว็บพี่มีไรแปลกๆ",
     intro: "โจทย์วิชาการ ข้อ 4 จาก 5 บังคับทำ",
     blocks: [
@@ -150,6 +157,7 @@ export const steps: Step[] = [
   },
   {
     title: "วิ่งให้ไกล ไปให้เร็ว",
+    en: "CHALLENGE 5",
     nav: "โจทย์ 5 วิ่งให้ไกล ไปให้เร็ว",
     intro: "โจทย์วิชาการ ข้อ 5 จาก 5 บังคับทำ",
     blocks: [
@@ -166,6 +174,7 @@ export const steps: Step[] = [
   },
   {
     title: "คำถามทัศนคติ",
+    en: "5 ATTITUDE QUESTIONS",
     intro: "มี 5 ข้อ บังคับตอบทุกข้อ",
     fields: [
       { id: "a1", label: "1. ถ้าให้น้องๆ เลือกเป็นอุปกรณ์คอม หรือชิ้นส่วนเทคอะไรก็ได้ในโลกใบนี้ น้องๆ คิดว่าตัวเองจะเป็นของชิ้นไหน เพราะอะไร", column: "ทัศนคติ 1 เป็นอุปกรณ์ชิ้นไหน", type: "textarea", maxLength: LONG_MAX, missing: "ตอบข้อ 1" },
@@ -177,6 +186,7 @@ export const steps: Step[] = [
   },
   {
     title: "คลิปทัศนคติ",
+    en: "INTRO VIDEO",
     intro: "อัดคลิปเดียว แนะนำตัวและตอบคำถาม 3 ข้อ บังคับส่ง",
     blocks: [
       { kind: "list", title: "🎬 กติกาการส่งคลิปทัศนคติ", items: [

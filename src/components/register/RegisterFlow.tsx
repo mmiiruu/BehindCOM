@@ -1,499 +1,422 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { Scene } from "@/components/Scene";
-import { camp } from "@/content";
-import { consents, display, isVisible, MONTHS, privacyDetail, problems, REVIEW_TITLE, steps, validate } from "@/form";
-import { clearAdminCache } from "@/lib/admin/cache";
-import { clearDraft, getDraft, serverDraft, setDraft, subscribe } from "./draft";
+import { useRouter } from "next/navigation";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { ask, toast } from "@/components/Feedback";
+import { Notice } from "@/components/Notice";
+import { consents, isVisible, privacyDetail, problems, REVIEW_TITLE, steps } from "@/form";
+import { ApplyError, getAnswers, getStatus, sendApplication } from "@/lib/applicant";
+import type { ApplyRules } from "@/lib/apply";
+import { dayText, stampText } from "@/lib/dates";
+import { loadSession, loginUrl, takeNext } from "@/lib/session";
 import { Blocks } from "./Blocks";
+import { clearDraft, getDraft, serverDraft, setDraft, subscribe, unsent, type Draft } from "./draft";
 import { FieldInput } from "./FieldInput";
 import { shrinkPhoto } from "./photo";
-import { Result } from "./Result";
-import type { ApplyRules } from "@/lib/apply";
-
-const TITLES = [...steps.map((s) => s.title), REVIEW_TITLE];
-const NAV = [...steps.map((s) => s.nav ?? s.title), REVIEW_TITLE];
-const LAST = TITLES.length - 1;
-
-type Auth = { user: { email: string; name: string } | null };
-let auth: Promise<Auth> | undefined;
-/** ถามเซิร์ฟเวอร์ครั้งเดียวต่อการโหลดหน้า ถ้าถามไม่ได้ให้ถือว่ายังไม่ได้ล็อกอิน */
-const loadAuth = () =>
-  (auth ??= fetch("/api/auth/me", { cache: "no-store" })
-    .then((r) => (r.ok ? (r.json() as Promise<Auth>) : Promise.reject()))
-    .catch(() => ({ user: null }) as Auth));
-
-/** "2026-12-22 17:30:12" เป็น "22 ธันวาคม 2569 เวลา 17:30 น." */
-const when = (at: string) => {
-  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(at);
-  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${Number(m[1]) + 543} เวลา ${m[4]} น.` : at;
-};
-
-const NOTES: Record<string, string> = {
-  cancelled: "ยกเลิกการเข้าสู่ระบบแล้ว กดปุ่มอีกครั้งเมื่อพร้อม",
-  failed: "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง ถ้ายังไม่ได้ ลองเปิดใน Chrome หรือ Safari",
-  unavailable: "ตอนนี้ยังเข้าสู่ระบบด้วย Google ไม่ได้ ลองใหม่ภายหลัง",
-  expired: "หมดเวลาเข้าสู่ระบบ เข้าสู่ระบบด้วยบัญชีเดิมแล้วกดส่งอีกครั้ง คำตอบยังอยู่ครบ",
-};
 
 const SAVED_PHOTO = "ใช้รูปเดิมที่ส่งไว้";
-
 const PERSONAL_IDS = steps.filter((s) => s.personal).flatMap((s) => s.fields.map((f) => f.id));
-const hasPersonal = (v: Record<string, string>) => PERSONAL_IDS.some((id) => v[id]);
+const PHOTO_ID = steps.flatMap((s) => s.fields).find((f) => f.type === "photo")?.id ?? "photo";
+/** ลำดับจากบนลงล่าง ใช้หาช่องแรกที่ต้องแก้ */
+const ORDER = [...steps.flatMap((s) => s.fields.map((f) => f.id)), ...consents.map((c) => c.id as string)];
+const NAV = [...steps.map((s) => s.nav ?? s.title), REVIEW_TITLE];
+const sectionId = (i: number) => `part-${i + 1}`;
+const number = (i: number) => String(i + 1).padStart(2, "0");
 
-const noop = () => () => {};
-const embeddedApp = () => {
-  const ua = navigator.userAgent;
-  return /\bLine\//i.test(ua) ? "LINE" : /Instagram/i.test(ua) ? "Instagram" : /FBAN|FBAV/i.test(ua) ? "Facebook" : "";
-};
+/** สถานะใบสมัครที่ถามจากเซิร์ฟเวอร์ rules ว่าง = ถามไม่ได้หรือทีมงานยังไม่เปิดระบบ */
+type View = { phase: "loading" | "failed" | "ready"; rules?: ApplyRules; note?: "offline" | "not_ready" };
+type Problems = Record<string, string>;
 
-const focusField = (el: HTMLElement) => (el.matches("fieldset") ? el.querySelector<HTMLElement>("input, select") : el)?.focus();
+const clock = () => new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
 
 export function RegisterFlow() {
+  const router = useRouter();
   const draft = useSyncExternalStore(subscribe, getDraft, serverDraft);
-  const app = useSyncExternalStore(noop, embeddedApp, () => "");
-  const { signedIn, step, values, photo, done } = draft;
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [summary, setSummary] = useState("");
-  const [leaving, setLeaving] = useState(false);
-  const [note, setNote] = useState("");
+  const { values, photo, consents: given, submitted } = draft;
+  const [view, setView] = useState<View>({ phase: "loading" });
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [attempted, setAttempted] = useState(false);
+  /** ปัญหาที่เซิร์ฟเวอร์แจ้ง หายเมื่อแก้ช่องนั้น */
+  const [refused, setRefused] = useState<Problems>({});
+  const [state, setState] = useState({ text: "", bad: false });
   const [sending, setSending] = useState(false);
-  const [rules, setRules] = useState<ApplyRules>();
-  const [loadingAnswers, setLoadingAnswers] = useState(false);
-  const photoName = (p = photo) => p?.name ?? (draft.savedPhoto ? SAVED_PHOTO : undefined);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const moved = useRef(false);
-  /** ช่องที่ต้องโฟกัสหลังเปลี่ยนหน้า ถ้าไม่มีให้โฟกัสหัวข้อ */
-  const target = useRef("");
-  const [menu, setMenu] = useState(false);
+  const [current, setCurrent] = useState(0);
+  const [round, setRound] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    // ผลจากหน้า Google ส่งกลับมาทาง ?login= อ่านแล้วลบออกจากที่อยู่
-    const params = new URLSearchParams(location.search);
-    const result = params.get("login");
-    if (result) {
-      params.delete("login");
-      history.replaceState(null, "", `/register${params.size ? `?${params}` : ""}`);
-    }
     let live = true;
-    loadAuth().then(({ user }) => {
-      if (!live) return;
-      const d = getDraft();
-      if (user) {
-        moved.current = !d.signedIn;
-        // เปลี่ยนบัญชี ไม่เอาคำตอบของบัญชีเดิมมาให้เห็น
-        if (d.email && d.email !== user.email) clearDraft();
-        setDraft({ signedIn: true, email: user.email });
-        // เคยส่งแล้ว เปิดมาใหม่ให้เห็นเลขที่ใบสมัคร
-        fetch("/api/apply", { cache: "no-store" })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((s) => {
-            if (!live || !s) return;
-            if (s.ready) setRules({ open: s.open, closeAt: s.closeAt, canEdit: s.canEdit, result: s.result });
-            if (s.ready && !s.submitted && getDraft().submitted) setDraft({ submitted: undefined, done: false });
-            if (!s.submitted) return;
-            const now = getDraft();
-            const submitted = { id: s.id, at: s.at };
-            if (hasPersonal(now.values)) return setDraft({ submitted });
-            if (!Object.values(now.values).some(Boolean)) return setDraft({ submitted, done: true });
-            // เปิดแท็บใหม่ระหว่างแก้ใบเดิม: คำตอบโจทย์ยังอยู่ แต่ข้อมูลส่วนตัวหายไปกับแท็บเก่า ดึงจากฉบับที่ส่งแล้วมาเติม
-            return fetch("/api/apply/answers", { cache: "no-store" })
-              .then((r) => (r.ok ? r.json() : null))
-              .then((saved) => {
-                if (!live) return;
-                if (!saved) return setDraft({ submitted, done: true });
-                const d = getDraft();
-                const typed = Object.fromEntries(Object.entries(d.values).filter(([, v]) => v));
-                setDraft({ submitted: { id: saved.id, at: saved.at }, savedPhoto: saved.hasPhoto, values: { ...saved.values, ...typed }, consents: { ...saved.consents, ...d.consents } });
-              });
-          })
-          .catch(() => {});
-      } else {
-        if (d.signedIn) setDraft({ signedIn: false });
-        if (result && NOTES[result]) setNote(NOTES[result]);
-      }
-    });
-    // กดย้อนกลับจากหน้า Google แล้วเบราว์เซอร์คืนหน้าเดิมมา ปุ่มต้องกดได้อีก
-    const shown = (e: PageTransitionEvent) => e.persisted && setLeaving(false);
-    addEventListener("pageshow", shown);
+    open().then(
+      (next) => live && next && setView(next),
+      () => live && setView({ phase: "failed" }),
+    );
     return () => {
       live = false;
-      removeEventListener("pageshow", shown);
     };
-  }, []);
 
-  const locked = !!draft.submitted && rules?.canEdit === false;
-  const closed = !draft.submitted && rules?.open === false;
-  const view = !signedIn ? "login" : (done && draft.submitted) || locked ? "done" : "form";
-  const left = steps.map((s) => Object.keys(problems(s, values, photoName())).length);
-  const leftTotal = left.reduce((a, b) => a + b, 0);
-  const incomplete = left.findIndex((n) => n > 0);
-  const filled = left.filter((n) => !n).length;
-  // ยิ่งทำครบหลายหน้า ภาพด้านซ้ายยิ่งสมบูรณ์
-  const progress = view === "login" ? 0 : view === "done" ? 1 : filled / (steps.length + 1);
+    /** คืนค่า undefined เมื่อกำลังพาไปหน้าอื่น */
+    async function open(): Promise<View | undefined> {
+      // หลังล็อกอิน Google เซิร์ฟเวอร์พากลับมาที่หน้านี้ ผลอยู่ใน ?login= อ่านแล้วลบออกจากที่อยู่
+      const result = new URLSearchParams(location.search).get("login") ?? "";
+      if (result) history.replaceState(null, "", "/register");
+      const next = takeNext();
+      const { user } = await loadSession();
+      const go = (to: string) => void router.replace(to);
+      if (!live) return;
+      if (!user) return go(loginUrl((result && next) || "/register", result));
+      if (next && next !== "/register") return go(next);
+
+      // เปลี่ยนบัญชี ไม่เอาคำตอบของบัญชีเดิมมาให้เห็น
+      if (getDraft().email && getDraft().email !== user.email) clearDraft();
+      setDraft({ email: user.email });
+
+      let status;
+      try {
+        status = await getStatus();
+      } catch (e) {
+        if (!live) return;
+        if (e instanceof ApplyError && e.status === 401) return go(loginUrl("/register", "expired"));
+        // เคยส่งแล้วแต่โหลดไม่ได้ ห้ามเปิดฟอร์มว่างให้กรอกทับ
+        if (getDraft().submitted && !unsent(getDraft())) throw e;
+        return { phase: "ready", note: "offline" };
+      }
+      if (!live) return;
+      if (!status.ready) return { phase: "ready", note: "not_ready" };
+      const { open, closeAt, canEdit, result: outcome = null } = status;
+      const rules: ApplyRules = { open, closeAt, canEdit, result: outcome };
+      const now = getDraft();
+      if (!status.submitted) {
+        // ทีมงานลบใบเดิมออกจากชีต คำตอบที่แก้ค้างไว้ยังส่งใหม่ได้
+        if (now.submitted) setDraft({ submitted: undefined, savedPhoto: false });
+        return { phase: "ready", rules };
+      }
+      const latest = { id: status.id, at: status.at };
+      if (!canEdit) {
+        setDraft({ submitted: latest });
+        return { phase: "ready", rules };
+      }
+      // กำลังแก้ใบเดิมค้างอยู่ในแท็บนี้ คงคำตอบไว้ ถ้ามีฉบับใหม่กว่าเซิร์ฟเวอร์จะเตือนตอนส่ง
+      if (unsent(now) && PERSONAL_IDS.some((id) => now.values[id])) return { phase: "ready", rules };
+      try {
+        const saved = await getAnswers();
+        if (!live) return;
+        const d = getDraft();
+        // เปิดแท็บใหม่ระหว่างแก้: คำตอบโจทย์ยังอยู่ แต่ข้อมูลส่วนตัวหายไปกับแท็บเก่า ดึงจากฉบับที่ส่งแล้วมาเติม
+        const typed = unsent(d) ? Object.fromEntries(Object.entries(d.values).filter(([, v]) => v)) : {};
+        setDraft({
+          submitted: { id: saved.id, at: saved.at },
+          savedPhoto: saved.hasPhoto,
+          values: { ...saved.values, ...typed },
+          consents: { ...saved.consents, ...(unsent(d) && d.consents) },
+        });
+        return { phase: "ready", rules };
+      } catch (e) {
+        if (!live) return;
+        if (e instanceof ApplyError && e.status === 401) return go(loginUrl("/register", "expired"));
+        if (e instanceof ApplyError && (e.code === "closed" || e.code === "locked")) {
+          setDraft({ submitted: latest });
+          return { phase: "ready", rules: { ...rules, canEdit: false } };
+        }
+        throw e;
+      }
+    }
+  }, [router, round]);
+
+  const { phase, rules, note } = view;
+  const locked = !!submitted && rules?.canEdit === false;
+  const closed = !submitted && rules?.open === false;
+  const showForm = phase === "ready" && !locked;
+
+  const photoName = photo?.name ?? (draft.savedPhoto ? SAVED_PHOTO : undefined);
+  const found: Problems = Object.assign({}, ...steps.map((s) => problems(s, values, photoName)));
+  for (const c of consents) if (!c.optional && !given[c.id]) found[c.id] = "ต้องยินยอมข้อนี้ก่อนส่ง";
+  const errorOf = (id: string) => refused[id] ?? (attempted || touched[id] ? found[id] : undefined) ?? "";
+
+  const required = [
+    ...steps.flatMap((s) => s.fields.filter((f) => !f.optional && isVisible(f, values)).map((f) => f.id)),
+    ...consents.filter((c) => !c.optional).map((c) => c.id as string),
+  ];
+  const doneCount = required.filter((id) => !found[id]).length;
+  const left = [...steps.map((s) => s.fields.map((f) => f.id)), consents.map((c) => c.id as string)].map((ids) => ids.filter((id) => found[id] || refused[id]).length);
+
+  // ส่วนที่อยู่บนจอ เน้นในรายการด้านซ้าย
+  useEffect(() => {
+    if (!showForm) return;
+    const spy = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) setCurrent(Number(e.target.id.slice(5)) - 1);
+      },
+      { rootMargin: "-35% 0px -60% 0px" },
+    );
+    form.current?.querySelectorAll(".form-section").forEach((s) => spy.observe(s));
+    return () => spy.disconnect();
+  }, [showForm]);
 
   useEffect(() => {
-    // ปุ่มย้อนกลับของเบราว์เซอร์พาไปขั้นก่อนหน้า ไม่ใช่ออกจากฟอร์ม
-    const back = () => {
-      const n = Number(new URLSearchParams(location.search).get("step") ?? 1) - 1;
-      const d = getDraft();
-      if (location.pathname !== "/register" || !d.signedIn) return;
-      moved.current = true;
-      setErrors({});
-      setSummary("");
-      setMenu(false);
-      setDraft({ step: Math.min(Math.max(n, 0), LAST), done: false });
-    };
-    addEventListener("popstate", back);
-    return () => removeEventListener("popstate", back);
-  }, []);
+    if (!sending) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [sending]);
 
-  useEffect(() => {
-    if (!moved.current) return;
-    moved.current = false;
-    scrollTo({ top: 0, behavior: "instant" });
-    const el = target.current && document.getElementById(target.current);
-    target.current = "";
-    if (el) focusField(el);
-    else heading.current?.focus({ preventScroll: true });
-  }, [view, step]);
-
-  /** ไปหน้าไหนก็ได้โดยไม่ต้องกรอกให้ครบ ตรวจครบทุกช่องตอนส่ง */
-  const goTo = (n: number, found: Record<string, string> = {}) => {
-    moved.current = true;
-    target.current = Object.keys(found)[0] ?? "";
-    setErrors(found);
-    setSummary("");
-    setMenu(false);
-    setDraft({ step: n, done: false });
-    history.pushState(null, "", `?step=${n + 1}`);
+  const say = (text: string, bad = false) => {
+    setState({ text, bad });
+    if (bad) toast(text, "danger");
   };
 
-  /** ไปหน้าที่ยังไม่ครบ พร้อมชี้ช่องที่ต้องแก้ */
-  const fix = (n: number) => goTo(n, problems(steps[n], values, photoName()));
-
-  const signIn = () => {
-    setNote("");
-    setLeaving(true);
-    // เป็น route ของเซิร์ฟเวอร์ ไม่ใช่หน้าเว็บ จึงต้องโหลดใหม่ทั้งหน้า router.push ใช้ไม่ได้
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    location.assign("/api/auth/google");
+  const edit = (id: string, patch: Partial<Draft>) => {
+    const stored = setDraft({ ...patch, edited: true });
+    if (refused[id]) setRefused((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== id)));
+    if (!stored) setState({ text: "เบราว์เซอร์นี้เก็บร่างไม่ได้ อย่าปิดหรือรีเฟรชหน้านี้ก่อนส่ง", bad: true });
+    else if (submitted) setState({ text: "มีการแก้ไข · กด “บันทึกการแก้ไข” เพื่อส่งใบสมัครฉบับใหม่", bad: false });
+    else setState({ text: `บันทึกร่างในเครื่องนี้แล้ว ${clock()} น.`, bad: false });
   };
-  const signOut = async () => {
-    if (Object.values(values).some(Boolean) && !confirm("ออกจากระบบแล้วข้อมูลที่กรอกไว้จะหายไป ออกเลยไหม")) return;
-    await fetch("/api/auth/signout", { method: "POST" }).catch(() => {});
-    clearAdminCache();
-    moved.current = true;
-    clearDraft();
-    history.replaceState(null, "", "/register");
+  const touch = (id: string) => touched[id] || setTouched((t) => ({ ...t, [id]: true }));
+
+  const saveDraft = () => {
+    if (setDraft({})) toast("บันทึกร่างไว้ในเครื่องนี้แล้ว", "success");
+    else say("เบราว์เซอร์นี้เก็บร่างไม่ได้ อย่าปิดหรือรีเฟรชหน้านี้ก่อนส่ง", true);
   };
 
-  const check = (id: string, next = values, nextPhoto = photo) => {
-    const f = steps[step].fields.find((x) => x.id === id)!;
-    setErrors((e) => ({ ...e, [id]: validate(f, next, photoName(nextPhoto)) }));
+  /** เลื่อนไปช่องที่ต้องแก้ แล้วโฟกัสให้พิมพ์ต่อได้เลย */
+  const show = (id: string) => {
+    const el = form.current?.querySelector<HTMLElement>(`[id="${id}"]`);
+    if (!el) return;
+    const input = el.matches("fieldset") ? el.querySelector<HTMLElement>("input, select") : el;
+    (el.closest(".field") ?? el).scrollIntoView({ block: "center" });
+    setTimeout(() => input?.focus({ preventScroll: true }), 350);
   };
-  const change = (id: string, value: string) => {
-    const next = { ...values, [id]: value };
-    setDraft({ values: next });
-    if (errors[id]) check(id, next);
+  const refuse = (id: string, message: string) => {
+    setRefused({ [id]: message });
+    say(message, true);
+    show(id);
   };
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (step < LAST) return goTo(step + 1);
-    if (incomplete >= 0) return fix(incomplete);
-    const found: Record<string, string> = {};
-    for (const c of consents) if (!c.optional && !draft.consents[c.id]) found[c.id] = "ต้องยินยอมข้อนี้ก่อนส่ง";
-    const bad = Object.keys(found);
-    setErrors(found);
+    if (sending || closed) return;
+    setAttempted(true);
+    const bad = ORDER.filter((id) => found[id]);
     if (bad.length) {
-      setSummary("ติ๊กข้อที่จำเป็นให้ครบก่อนส่ง");
-      document.getElementById(bad[0])?.focus();
-      return;
+      toast(`ยังกรอกไม่ครบหรือไม่ถูกต้อง ${bad.length} ข้อ`, "danger");
+      return show(bad[0]);
     }
-    send();
-  };
-
-  const editSaved = async () => {
-    setLoadingAnswers(true);
-    setNote("");
-    try {
-      const res = await fetch("/api/apply/answers", { cache: "no-store" });
-      const body = await res.json().catch(() => ({}));
-      if (res.ok) {
-        setDraft({ values: body.values, consents: body.consents, savedPhoto: body.hasPhoto, submitted: { id: body.id, at: body.at } });
-        goTo(0);
-      } else if (res.status === 401) {
-        moved.current = true;
-        setNote(NOTES.expired);
-        setDraft({ signedIn: false });
-      } else if (body.error === "closed" || body.error === "locked") {
-        setRules((r) => ({ open: body.error !== "closed", closeAt: "", result: null, ...r, canEdit: false }));
-      } else setNote("ดึงคำตอบเดิมไม่สำเร็จ ลองอีกครั้ง");
-    } catch {
-      setNote("ดึงคำตอบเดิมไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง");
-    } finally {
-      setLoadingAnswers(false);
-    }
+    const sure = await ask(
+      submitted
+        ? { title: "บันทึกการแก้ไขใบสมัคร?", text: "ฉบับใหม่จะแทนฉบับเดิม และยังแก้ไขได้อีกจนถึงวันปิดรับสมัคร", ok: "บันทึกการแก้ไข", cancel: "กลับไปตรวจทาน" }
+        : { title: "ส่งใบสมัครเลยไหม?", text: "ตรวจทานข้อมูลให้เรียบร้อยก่อนนะ หลังส่งแล้วยังแก้ไขได้จนถึงวันปิดรับสมัคร", ok: "ส่งใบสมัคร", cancel: "กลับไปตรวจทาน" },
+    );
+    if (sure) await send();
   };
 
   const send = async () => {
-    if (sending) return;
     setSending(true);
-    setSummary("กำลังส่งใบสมัคร");
-    const photoStep = steps.findIndex((s) => s.fields.some((f) => f.type === "photo"));
-    const photoId = steps[photoStep]?.fields.find((f) => f.type === "photo")?.id ?? "photo";
+    setRefused({});
+    setState({ text: "กำลังส่งใบสมัคร…", bad: false });
     try {
       let image = "";
       if (photo) {
         try {
           image = await shrinkPhoto(photo.url);
         } catch {
-          goTo(photoStep, { [photoId]: "เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น หรือแคปหน้าจอรูปนั้นแล้วเลือกใหม่" });
-          return;
+          return refuse(PHOTO_ID, "เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น หรือแคปหน้าจอรูปนั้นแล้วเลือกใหม่");
         }
       }
-      const res = await fetch("/api/apply", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ values, consents: draft.consents, photo: image, keepPhoto: !image && !!draft.savedPhoto, base: draft.submitted?.at ?? "" }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (res.ok) {
-        moved.current = true;
-        setSummary("");
-        setDraft({ done: true, submitted: { id: body.id, at: body.at }, savedPhoto: !!image || draft.savedPhoto });
-      } else if (res.status === 401) {
-        moved.current = true;
-        setNote(NOTES.expired);
-        setDraft({ signedIn: false });
-      } else if (res.status === 422 && body.field) {
-        const at = steps.findIndex((s) => s.fields.some((f) => f.id === body.field));
-        if (at >= 0) goTo(at, { [body.field]: body.message });
-        else setErrors({ [body.field]: body.message });
-        setSummary(body.message);
-      } else if (res.status === 403 && body.error === "closed") {
-        setSummary("ปิดรับสมัครแล้ว ส่งหรือแก้ใบสมัครไม่ได้");
-        setRules((r) => ({ closeAt: "", result: null, ...r, open: false, canEdit: false }));
-      } else if (res.status === 409 && body.error === "photo_missing") {
-        setDraft({ savedPhoto: false });
-        goTo(photoStep, { [photoId]: "ไม่พบรูปเดิม เลือกรูปอีกครั้ง" });
-      } else if (res.status === 409 && body.error === "stale") {
-        const now = await fetch("/api/apply", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null));
-        if (now?.submitted) setDraft({ submitted: { id: now.id, at: now.at } });
-        setSummary("ใบสมัครของบัญชีนี้มีฉบับที่ใหม่กว่า อาจส่งจากเครื่องอื่นหรือทีมงานช่วยแก้ให้ ถ้าจะใช้คำตอบในหน้านี้แทน กดส่งอีกครั้ง");
-      } else if (res.status === 409) {
-        setSummary("ประกาศผลของใบสมัครนี้แล้ว จึงแก้ไขไม่ได้");
-        setRules((r) => ({ open: true, closeAt: "", result: null, ...r, canEdit: false }));
-      } else if (res.status === 503) {
-        setSummary("ตอนนี้ยังไม่เปิดรับใบสมัคร คำตอบยังอยู่ครบ");
-      } else {
-        setSummary("ส่งไม่สำเร็จ ลองกดส่งอีกครั้ง คำตอบยังอยู่ครบ");
-      }
-    } catch {
-      setSummary("ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วกดส่งอีกครั้ง คำตอบยังอยู่ครบ");
+      const sent = await sendApplication({ values, consents: given, photo: image, keepPhoto: !image && !!draft.savedPhoto, base: submitted?.at ?? "" });
+      // อยู่ในชีตแล้ว ไม่ต้องเก็บคำตอบไว้ในเครื่อง
+      clearDraft();
+      setDraft({ email: draft.email, submitted: { id: sent.id, at: sent.at } });
+      setView({ phase: "loading" });
+      setAttempted(false);
+      setTouched({});
+      setState({ text: "", bad: false });
+      router.push("/profile?submitted=1");
+    } catch (e) {
+      if (!(e instanceof ApplyError)) throw e;
+      await explain(e);
     } finally {
       setSending(false);
     }
   };
 
+  const explain = async ({ status, code, body }: ApplyError) => {
+    if (status === 401) return router.replace(loginUrl("/register", "expired"));
+    if (status === 422 && body.field && body.message) return refuse(body.field, body.message);
+    if (code === "photo_missing") {
+      setDraft({ savedPhoto: false });
+      return refuse(PHOTO_ID, "ไม่พบรูปเดิม เลือกรูปอีกครั้ง");
+    }
+    if (code === "stale") {
+      const now = await getStatus().catch(() => null);
+      if (now?.submitted) setDraft({ submitted: { id: now.id, at: now.at } });
+      return say("ใบสมัครของบัญชีนี้มีฉบับที่ใหม่กว่า อาจส่งจากเครื่องอื่นหรือทีมงานช่วยแก้ให้ ถ้าจะใช้คำตอบในหน้านี้แทน กดส่งอีกครั้ง", true);
+    }
+    const lock = (open: boolean) => setView((v) => ({ phase: "ready", rules: { closeAt: "", result: null, ...v.rules, open, canEdit: false } }));
+    if (status === 403 && code === "closed") {
+      lock(false);
+      return say("ปิดรับสมัครแล้ว ส่งหรือแก้ใบสมัครไม่ได้", true);
+    }
+    if (status === 409) {
+      lock(true);
+      return say("ประกาศผลของใบสมัครนี้แล้ว จึงแก้ไขไม่ได้", true);
+    }
+    if (status === 503) return say("ตอนนี้ยังไม่เปิดรับใบสมัคร คำตอบยังอยู่ครบ", true);
+    if (code === "offline") return say("ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วกดส่งอีกครั้ง คำตอบยังอยู่ครบ", true);
+    say("ส่งไม่สำเร็จ ลองกดส่งอีกครั้ง คำตอบยังอยู่ครบ", true);
+  };
+
+  const retry = () => {
+    setView({ phase: "loading" });
+    setRound((n) => n + 1);
+  };
+
   return (
-    <div className={`reg reg--${view}`} data-menu={menu}>
-      <aside className="side">
-        <div className="side__in">
-          <Link className="wordmark" href="/">{camp.name}</Link>
-          {view === "form" && (
-            <>
-              <button className="side__now" type="button" aria-expanded={menu} aria-controls="steps" onClick={() => setMenu(!menu)}>
-                <span>{NAV[step]}</span>
-                <span>{menu ? "ปิดเมนู" : `หน้า ${step + 1}/${TITLES.length}`}</span>
-              </button>
-              <ol className="steps" id="steps" aria-label="หน้าในใบสมัคร กดข้ามไปหน้าไหนก่อนก็ได้">
-                {NAV.map((title, i) => (
-                  <li key={title} data-state={i === step ? "now" : left[i] === 0 ? "filled" : undefined}>
-                    <button type="button" aria-current={i === step ? "step" : undefined} onClick={() => (i === step ? setMenu(false) : goTo(i))}>
-                      {title}
-                      {left[i] === 0 && <svg viewBox="0 0 20 20" role="img" aria-label="กรอกครบแล้ว"><path d="M4 10.5l4 4 8-9" /></svg>}
-                    </button>
-                  </li>
-                ))}
-              </ol>
-              <div className="bar" aria-hidden="true"><span style={{ transform: `scaleX(${filled / steps.length})` }} /></div>
-            </>
-          )}
-          <div className="side__stage"><Scene place="side" progress={progress} /></div>
-        </div>
-      </aside>
+    <>
+      {phase === "ready" && <StatusNotice {...{ locked, closed, rules, note, submitted, retry }} />}
 
-      <main className="pane">
-        {view === "login" && (
-          <div className="panel">
-            <h1 ref={heading} tabIndex={-1}>เริ่มสมัครเข้าค่าย</h1>
-            <p className="lead">เข้าสู่ระบบก่อน เพื่อให้รู้ว่าใบสมัครเป็นของน้องจริง แล้วกลับมาดูผลด้วยบัญชีเดียวกันได้</p>
-            {app && (
-              <p className="notice" role="status">
-                น้องกำลังเปิดเว็บใน {app} ซึ่ง Google ไม่ให้เข้าสู่ระบบ {app === "LINE" ? (
-                  // LINE อ่านพารามิเตอร์นี้แล้วเปิดเบราว์เซอร์ของเครื่องให้
-                  <a href="?openExternalBrowser=1">เปิดในเบราว์เซอร์</a>
-                ) : (
-                  "กดเมนูของแอปแล้วเลือกเปิดใน Chrome หรือ Safari ก่อน"
-                )}
-              </p>
-            )}
-            {note && <p className="notice" role="alert">{note}</p>}
-            <button className="google" type="button" onClick={signIn} disabled={leaving} aria-busy={leaving}>
-              <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
-                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-              </svg>
-              {leaving ? "กำลังไปหน้า Google" : "เข้าสู่ระบบด้วย Google"}
-            </button>
-            <p className="small">
-              เราได้แค่ชื่อกับอีเมลของบัญชีนี้ ไม่เห็นรหัสผ่านและไม่เข้าถึงอย่างอื่นในบัญชี
-            </p>
-            <div className="prep">
-              <h2>เตรียมไว้ก่อนเริ่ม</h2>
-              <ul>
-                <li>ชื่อและเบอร์โทรผู้ปกครอง</li>
-                <li>เวลาทำโจทย์ 5 ข้อและคำถามทัศนคติ 5 ข้อ เข้าไปดูโจทย์ก่อนได้</li>
-                <li>คลิปแนะนำตัวไม่เกิน 2 นาที อัปโหลดขึ้น YouTube</li>
-              </ul>
-            </div>
-          </div>
-        )}
+      <ul className="prep" aria-label="สิ่งที่ต้องเตรียม">
+        <li><b>บัญชี Google</b>ใช้บัญชีเดียวกันตอนดูผลประกาศ</li>
+        <li><b>เบอร์โทรผู้ปกครอง</b>สำหรับติดต่อเมื่อจำเป็น</li>
+        <li><b>คลิปแนะนำตัว</b>ยาวไม่เกิน 2 นาที บน YouTube</li>
+        <li><b>เวลาทำโจทย์ 5 ข้อ</b>ไม่ต้องรีบ ร่างถูกบันทึกไว้ให้</li>
+      </ul>
 
-        {view === "form" && (
-          <>
-            <div className="account">
-              <Link href="/">หน้าแรก</Link>
-              <span>{draft.email}</span>
-              <button type="button" onClick={signOut}>ออกจากระบบ</button>
-            </div>
-            <form className="panel" key={step} noValidate onSubmit={submit}>
-              <h1 ref={heading} tabIndex={-1}>{TITLES[step]}</h1>
-              {closed && <p className="notice" role="status">ตอนนี้ปิดรับสมัครแล้ว ส่งใบสมัครไม่ได้</p>}
-              {step < LAST ? (
-                <>
-                  <p className="lead">{steps[step].intro}</p>
-                  {steps[step].blocks && <Blocks blocks={steps[step].blocks} />}
-                  {draft.savedPhoto && !photo && steps[step].fields.some((f) => f.type === "photo") && (
-                    <p className="notice">มีรูปเดิมที่ส่งไว้แล้ว ถ้าไม่เปลี่ยนรูป ไม่ต้องเลือกใหม่</p>
+      {phase === "loading" && <div className="loading" role="status">กำลังโหลดใบสมัคร…</div>}
+      {phase === "failed" && (
+        <Notice tone="danger" role="alert">
+          <strong>โหลดใบสมัครไม่สำเร็จ</strong> ใบสมัครที่ส่งไว้ยังอยู่ครบ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง
+          <br /><button className="button button--small" type="button" onClick={retry}>ลองอีกครั้ง</button>
+        </Notice>
+      )}
+
+      {showForm && (
+        <div className="register">
+          <aside className="register__nav" aria-label="ส่วนของใบสมัคร">
+            <div className="progress" aria-hidden="true"><span style={{ "--p": `${Math.round((doneCount / required.length) * 100)}%` } as CSSProperties} /></div>
+            <p className="progress-text">กรอกแล้ว {doneCount} จาก {required.length} ข้อที่จำเป็น</p>
+            <nav className="steps-nav" aria-label="ไปยังส่วนต่างๆ">
+              {NAV.map((title, i) => (
+                <a
+                  key={title}
+                  href={`#${sectionId(i)}`}
+                  className={[!left[i] && "is-done", attempted && left[i] && "has-error", i === current && "is-current"].filter(Boolean).join(" ")}
+                >
+                  <span className="n">{i + 1}</span>
+                  <span>{title}{!left[i] && <span className="sr-only"> กรอกครบแล้ว</span>}</span>
+                </a>
+              ))}
+            </nav>
+            <p className="save-state">คำตอบโจทย์เก็บไว้ในเครื่องนี้ ปิดแล้วกลับมาทำต่อได้ ส่วนข้อมูลส่วนตัวจะหายเมื่อปิดแท็บ ใช้เครื่องร่วมกับคนอื่นให้กดออกจากระบบเมื่อเลิกใช้</p>
+          </aside>
+
+          <form className="register__form" ref={form} noValidate onSubmit={submit}>
+            <fieldset disabled={sending}>
+              {steps.map((s, i) => (
+                <Section key={s.title} index={i} title={s.title} en={s.en} intro={s.intro}>
+                  {s.blocks && <Blocks blocks={s.blocks} />}
+                  {draft.savedPhoto && !photo && s.fields.some((f) => f.type === "photo") && (
+                    <Notice>มีรูปเดิมที่ส่งไว้แล้ว ถ้าไม่เปลี่ยนรูป ไม่ต้องเลือกใหม่</Notice>
                   )}
-                  <div className="fields">
-                    {steps[step].fields.filter((f) => isVisible(f, values)).map((f) => (
+                  <div className="form-grid">
+                    {s.fields.filter((f) => isVisible(f, values)).map((f) => (
                       <Fragment key={f.id}>
-                        {f.heading && <h2 className="fields__title">{f.heading}</h2>}
+                        {f.heading && <h3 className="form-grid__title">{f.heading}</h3>}
                         <FieldInput
                           field={f}
                           value={values[f.id] ?? ""}
-                          error={errors[f.id] ?? ""}
+                          error={errorOf(f.id)}
                           photo={photo}
-                          onChange={(v) => change(f.id, v)}
-                          onPhoto={(p) => { setDraft({ photo: p }); check(f.id, values, p); }}
-                          onBlur={() => values[f.id] && check(f.id)}
+                          onChange={(v) => edit(f.id, { values: { ...getDraft().values, [f.id]: v } })}
+                          onPhoto={(p) => edit(f.id, { photo: p })}
+                          onBlur={() => touch(f.id)}
                         />
                       </Fragment>
                     ))}
                   </div>
-                </>
-              ) : (
-                <Review onEdit={(n) => (left[n] ? fix(n) : goTo(n))} errors={errors} onConsent={(id) => setErrors((e) => ({ ...e, [id]: "" }))} />
-              )}
-              <div className="actions">
-                {step > 0 && <button className="btn btn--quiet" type="button" onClick={() => goTo(step - 1)}>ย้อนกลับ</button>}
-                <button className="btn" type="submit" disabled={sending || (step === LAST && (closed || incomplete >= 0))} aria-busy={sending} aria-describedby={step === LAST && incomplete >= 0 ? "blocked" : undefined}>
-                  {step < LAST ? "ถัดไป" : sending ? "กำลังส่ง" : draft.submitted ? "ส่งฉบับแก้ไข" : "ส่งใบสมัคร"}
-                </button>
-              </div>
-              {step === LAST && incomplete >= 0 && (
-                <div className="blocked">
-                  <p id="blocked">ยังส่งไม่ได้ เหลืออีก {leftTotal} ช่องที่ต้องกรอกหรือแก้</p>
-                  <button className="btn btn--quiet btn--small" type="button" onClick={() => fix(incomplete)}>ไปช่องแรกที่เหลือ</button>
-                </div>
-              )}
-              <p className="summary" role="status">{summary}</p>
-              <p className="small">คำตอบโจทย์เก็บไว้ในเครื่องนี้ ปิดแล้วกลับมาทำต่อได้ ส่วนข้อมูลส่วนตัวจะหายเมื่อปิดแท็บ ใช้เครื่องร่วมกับคนอื่นให้กดออกจากระบบเมื่อเลิกใช้</p>
-            </form>
-          </>
-        )}
+                </Section>
+              ))}
 
-        {view === "done" && draft.submitted && (
-          <div className="panel">
-            <h1 ref={heading} tabIndex={-1}>{rules?.result ? "ผลการคัดเลือก" : "ส่งใบสมัครแล้ว"}</h1>
-            {rules?.result && <Result result={rules.result} onChange={(result) => setRules({ ...rules, result })} />}
-            <dl className="receipt">
-              <div><dt>เลขที่ใบสมัคร</dt><dd>{draft.submitted.id}</dd></div>
-              <div><dt>บันทึกล่าสุด</dt><dd>{when(draft.submitted.at)}</dd></div>
-              <div><dt>บัญชี</dt><dd>{draft.email}</dd></div>
-            </dl>
-            {!rules?.result && <p className="lead">ประกาศผลที่หน้านี้ เข้าสู่ระบบด้วยบัญชีเดิมแล้วจะเห็นผล</p>}
-            {note && <p className="notice" role="alert">{note}</p>}
-            <p className="small">{locked ? "ใบสมัครนี้แก้ไขไม่ได้แล้ว ถ้ามีข้อมูลผิดให้ติดต่อทีมงานค่าย" : "ถ้าต้องแก้ ส่งใหม่ได้ก่อนปิดรับสมัคร ฉบับใหม่จะแทนฉบับเดิม"}</p>
-            <div className="actions">
-              {!locked && <button className="btn btn--quiet" type="button" disabled={loadingAnswers} aria-busy={loadingAnswers} onClick={editSaved}>{loadingAnswers ? "กำลังดึงคำตอบเดิม" : "แก้ไขใบสมัคร"}</button>}
-              <Link className="btn" href="/">กลับหน้าแรก</Link>
+              <Section index={steps.length} title={REVIEW_TITLE} en="CONFIRM" intro="ดูให้แน่ใจว่าคำตอบด้านบนถูกต้อง แล้วติ๊กข้อที่จำเป็นให้ครบก่อนส่ง">
+                <div className="form-grid">
+                  {consents.map((c) => (
+                    <div key={c.id} className={`field field--l${errorOf(c.id) ? " has-error" : ""}`}>
+                      <label className="consent">
+                        <input
+                          type="checkbox"
+                          id={c.id}
+                          checked={!!given[c.id]}
+                          aria-invalid={!!errorOf(c.id)}
+                          aria-required={!c.optional}
+                          aria-describedby={`${c.id}-error`}
+                          onChange={(e) => {
+                            touch(c.id);
+                            edit(c.id, { consents: { ...getDraft().consents, [c.id]: e.target.checked } });
+                          }}
+                        />
+                        <span>{c.text}{c.optional ? <span className="optional"> (ไม่บังคับ)</span> : <span className="req" aria-hidden="true">*</span>}</span>
+                      </label>
+                      <p className="field__error" id={`${c.id}-error`}>{errorOf(c.id)}</p>
+                    </div>
+                  ))}
+                </div>
+                <details className="privacy">
+                  <summary>เราใช้ข้อมูลของน้องอย่างไร</summary>
+                  <ul>{privacyDetail.map((p) => <li key={p}>{p}</li>)}</ul>
+                </details>
+              </Section>
+            </fieldset>
+
+            <div className="form-actions">
+              <p className={`save-state${state.bad ? " is-error" : ""}`} aria-live="polite">{state.text}</p>
+              {!submitted && <button className="button" type="button" disabled={sending} onClick={saveDraft}>บันทึกร่าง</button>}
+              <button className="button button--primary" type="submit" disabled={sending || closed} aria-busy={sending}>
+                {sending ? "กำลังส่ง…" : submitted ? "บันทึกการแก้ไข" : "ส่งใบสมัคร"}
+              </button>
             </div>
-          </div>
-        )}
-      </main>
-    </div>
+          </form>
+        </div>
+      )}
+    </>
   );
 }
 
-function Review({ onEdit, errors, onConsent }: { onEdit: (n: number) => void; errors: Record<string, string>; onConsent: (id: string) => void }) {
-  const { values, photo, savedPhoto, consents: given } = useSyncExternalStore(subscribe, getDraft, serverDraft);
+function Section({ index, title, en, intro, children }: { index: number; title: string; en?: string; intro: string; children: ReactNode }) {
+  const id = sectionId(index);
   return (
-    <>
-      <p className="lead">ดูให้แน่ใจว่าถูกต้อง แก้ได้ทุกส่วน</p>
-      {steps.map((s, i) => (
-        <section className="review" key={s.title}>
-          <header>
-            <h2>{s.title}</h2>
-            <button type="button" onClick={() => onEdit(i)} aria-label={`แก้ไข${s.title}`}>แก้ไข</button>
-          </header>
-          <dl>
-            {s.fields.filter((f) => isVisible(f, values)).map((f) => {
-              const photoName = photo?.name ?? (savedPhoto ? SAVED_PHOTO : undefined);
-              const missing = validate(f, values, photoName);
-              return (
-                <div key={f.id}>
-                  <dt>{f.label}</dt>
-                  <dd className={missing ? "error" : undefined}>
-                    {missing || (f.type === "photo" ? photoName : display(f, values[f.id])) || "ไม่ได้ระบุ"}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        </section>
-      ))}
-      <section className="consents">
-        <h2>ความยินยอม</h2>
-        {consents.map((c) => (
-          <div key={c.id}>
-            <label className="check">
-              <input
-                type="checkbox"
-                id={c.id}
-                checked={!!given[c.id]}
-                aria-invalid={!!errors[c.id]}
-                aria-describedby={errors[c.id] ? `${c.id}-note` : undefined}
-                onChange={(e) => { setDraft({ consents: { ...given, [c.id]: e.target.checked } }); onConsent(c.id); }}
-              />
-              <span>{c.text}{c.optional && <span className="optional"> (ไม่บังคับ)</span>}</span>
-            </label>
-            {errors[c.id] && <p className="error" id={`${c.id}-note`}>{errors[c.id]}</p>}
-          </div>
-        ))}
-        <details className="privacy">
-          <summary>เราใช้ข้อมูลของน้องอย่างไร</summary>
-          <ul>{privacyDetail.map((p) => <li key={p}>{p}</li>)}</ul>
-        </details>
-      </section>
-    </>
+    <section className="card form-section" id={id} aria-labelledby={`${id}-title`}>
+      <div className="form-section__head">
+        <span className="form-section__num">{number(index)}</span>
+        <h2 id={`${id}-title`}>{title}</h2>
+        {en && <span className="form-section__en" lang="en">{en}</span>}
+      </div>
+      <p className="form-section__intro">{intro}</p>
+      {children}
+    </section>
   );
+}
+
+type NoticeProps = Pick<View, "rules" | "note"> & { locked: boolean; closed: boolean; submitted: Draft["submitted"]; retry: () => void };
+
+function StatusNotice({ locked, closed, rules, note, submitted, retry }: NoticeProps) {
+  const profile = <Link href="/profile">{rules?.result ? "ดูผลที่หน้าโปรไฟล์" : "ดูสถานะที่หน้าโปรไฟล์"}</Link>;
+  if (locked && rules?.result) return <Notice><strong>ประกาศผลการคัดเลือกแล้ว</strong> ใบสมัครนี้แก้ไขไม่ได้อีก {profile}</Notice>;
+  if (locked && !rules?.open) return <Notice tone="warn"><strong>ปิดรับสมัครแล้ว</strong> ใบสมัครของน้องส่งเรียบร้อย รอประกาศผลได้เลย {profile}</Notice>;
+  if (locked) return <Notice><strong>ใบสมัครนี้แก้ไขไม่ได้แล้ว</strong> ถ้ามีข้อมูลผิดให้ติดต่อทีมงานค่าย {profile}</Notice>;
+  if (closed) return <Notice tone="warn" role="status"><strong>ตอนนี้ปิดรับสมัครอยู่</strong> อ่านโจทย์และกรอกร่างได้ แต่ยังส่งใบสมัครไม่ได้</Notice>;
+  if (submitted)
+    return (
+      <Notice tone="success">
+        <strong>ส่งใบสมัครแล้ว</strong> เมื่อ {stampText(submitted.at)} · ยังแก้ไขได้{rules?.closeAt ? `ถึง ${dayText(rules.closeAt)}` : "จนกว่าจะปิดรับสมัคร"} แก้แล้วกด “บันทึกการแก้ไข”
+      </Notice>
+    );
+  if (note === "not_ready") return <Notice tone="warn"><strong>ตอนนี้ยังไม่เปิดรับใบสมัคร</strong> อ่านโจทย์และกรอกร่างไว้ก่อนได้</Notice>;
+  if (note === "offline")
+    return (
+      <Notice tone="warn" role="alert">
+        <strong>ตรวจสถานะใบสมัครไม่สำเร็จ</strong> กรอกต่อได้ แต่ถ้าเคยส่งใบสมัครแล้ว ให้ลองโหลดใหม่ก่อน
+        <br /><button className="button button--small" type="button" onClick={retry}>ลองอีกครั้ง</button>
+      </Notice>
+    );
+  return null;
 }

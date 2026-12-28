@@ -3,12 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
-import { camp } from "@/content";
-import { clearAdminCache, rememberStaff } from "@/lib/admin/cache";
+import { rememberStaff } from "@/lib/admin/cache";
 import { useSession } from "@/lib/admin/data";
 import { canAccessAdmin, ROLE_LABELS } from "@/lib/admin/permissions";
 import type { UserRole } from "@/lib/admin/types";
-import { Icon, Problem } from "./ui";
+import { Problem } from "./ui";
 
 type Viewer = { email: string; role: UserRole; known: boolean };
 const ViewerContext = createContext<Viewer>({ email: "", role: "reader", known: false });
@@ -16,20 +15,12 @@ const ViewerContext = createContext<Viewer>({ email: "", role: "reader", known: 
 export const useViewer = () => useContext(ViewerContext);
 
 const NAV = [
-  { href: "/admin", label: "ภาพรวม", icon: "overview" },
-  { href: "/admin/applicants", label: "ผู้สมัคร", icon: "people" },
-  { href: "/admin/settings", label: "ตั้งค่าค่าย", icon: "settings" },
-  { href: "/admin/users", label: "ทีมงาน", icon: "key", adminOnly: true },
-  { href: "/admin/deleted", label: "ที่ลบแล้ว", icon: "trash", adminOnly: true },
-] as const;
-
-const signOut = async () => {
-  await fetch("/api/auth/signout", { method: "POST" }).catch(() => {});
-  clearAdminCache();
-  // โหลดใหม่ทั้งหน้า เพื่อไม่ให้ข้อมูลของน้องค้างอยู่ในแท็บ
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  location.assign("/");
-};
+  { href: "/admin", label: "ภาพรวม" },
+  { href: "/admin/applicants", label: "ผู้สมัคร" },
+  { href: "/admin/settings", label: "ตั้งค่าค่าย" },
+  { href: "/admin/users", label: "ทีมงาน", adminOnly: true },
+  { href: "/admin/deleted", label: "ที่ลบแล้ว", adminOnly: true },
+];
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -42,56 +33,44 @@ export function AdminShell({ children }: { children: ReactNode }) {
     if (user) rememberStaff(allowed);
   }, [user, allowed]);
 
-  return (
-    <div className="adm">
-      <header className="adm-side">
-        <Link className="adm-brand" href="/admin">
-          {camp.name}
-          <span>หลังบ้าน</span>
-        </Link>
-        <nav className="adm-nav" aria-label="เมนูหลังบ้าน">
-          {(!session || allowed) &&
-            NAV.filter((n) => !("adminOnly" in n) || user?.role === "admin").map((n) => (
-              <Link key={n.href} href={n.href} aria-current={(n.href === "/admin" ? pathname === n.href : pathname.startsWith(n.href)) ? "page" : undefined}>
-                <Icon name={n.icon} />
-                {n.label}
-              </Link>
-            ))}
-        </nav>
-        <div className="adm-account">
-          {user && (
-            <p>
-              <span title={user.email}>{user.email}</span>
-              <b>{ROLE_LABELS[user.role]}</b>
-            </p>
-          )}
-          <Link href="/"><Icon name="site" /><span>หน้าเว็บค่าย</span></Link>
-          {user && <button type="button" onClick={signOut}><Icon name="out" /><span>ออกจากระบบ</span></button>}
-        </div>
-      </header>
+  if (session && !user)
+    return (
+      <section className="card">
+        <p className="kicker">Staff only</p>
+        <h1 className="page-title">เข้าสู่ระบบทีมงาน</h1>
+        <p className="page-lead">ใช้บัญชี Google ที่ผู้ดูแลระบบให้สิทธิ์ไว้</p>
+        <div className="actions"><a className="button button--primary" href={login}>เข้าสู่ระบบด้วย Google</a></div>
+      </section>
+    );
 
-      <main className="adm-main">
-        {session && !user ? (
-          <div className="adm-state">
-            <h1>เข้าสู่ระบบหลังบ้าน</h1>
-            <p>ใช้บัญชี Google ที่ผู้ดูแลระบบให้สิทธิ์ไว้</p>
-            <a className="btn btn--small" href={login}>เข้าสู่ระบบด้วย Google</a>
-          </div>
-        ) : session && user && !allowed ? (
-          <div className="adm-state">
-            <h1>บัญชีนี้ยังเข้าหลังบ้านไม่ได้</h1>
-            <p>{user.email} เป็นผู้สมัคร ถ้าเป็นทีมงาน ให้ผู้ดูแลระบบเปลี่ยนบทบาทให้ในหน้าทีมงาน แล้วกดเช็กอีกครั้ง</p>
-            <div className="adm-actions">
-              <button className="btn btn--small" type="button" onClick={() => void reload()}>เช็กอีกครั้ง</button>
-              <a className="btn btn--quiet btn--small" href={login}>ใช้บัญชีอื่น</a>
-            </div>
-          </div>
-        ) : !session && error ? (
-          <Problem message={error} retry={() => void reload()} />
-        ) : (
-          <ViewerContext value={{ email: user?.email ?? "", role: user?.role ?? "reader", known: !!user }}>{children}</ViewerContext>
-        )}
-      </main>
-    </div>
+  if (user && !allowed)
+    return (
+      <section className="card">
+        <h1 className="card__title">หน้านี้สำหรับทีมงานเท่านั้น</h1>
+        <p className="card__sub">{user.email} เป็นผู้สมัคร ถ้าเป็นทีมงาน ให้ผู้ดูแลระบบเปลี่ยนบทบาทให้ในหน้าทีมงาน แล้วกดเช็กอีกครั้ง</p>
+        <div className="actions">
+          <button className="button button--primary" type="button" onClick={() => void reload()}>เช็กอีกครั้ง</button>
+          <Link className="button" href="/profile">ไปที่โปรไฟล์</Link>
+          <a className="button button--quiet" href={login}>ใช้บัญชีอื่น</a>
+        </div>
+      </section>
+    );
+
+  if (!session && error) return <Problem message={error} retry={() => void reload()} />;
+
+  return (
+    <>
+      <div className="adm-bar">
+        <nav className="adm-nav" aria-label="เมนูทีมงาน">
+          {NAV.filter((n) => !n.adminOnly || user?.role === "admin").map((n) => (
+            <Link key={n.href} href={n.href} aria-current={(n.href === "/admin" ? pathname === n.href : pathname.startsWith(n.href)) ? "page" : undefined}>
+              {n.label}
+            </Link>
+          ))}
+        </nav>
+        {user && <p className="adm-who"><span>{user.email}</span> <b>{ROLE_LABELS[user.role]}</b></p>}
+      </div>
+      <ViewerContext value={{ email: user?.email ?? "", role: user?.role ?? "reader", known: !!user }}>{children}</ViewerContext>
+    </>
   );
 }
