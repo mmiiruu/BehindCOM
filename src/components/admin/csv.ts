@@ -28,7 +28,7 @@ export function downloadCsv(items: ApplicantRecord[]) {
   const url = URL.createObjectURL(new Blob([`\ufeff${lines.map((l) => l.join(",")).join("\r\n")}`], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `icsyou-applications-${today()}.csv`;
+  link.download = `lhangjor-applications-${today()}.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

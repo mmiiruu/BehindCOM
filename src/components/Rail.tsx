@@ -34,7 +34,7 @@ export function Rail({ current }: { current: RailPage }) {
 
   return (
     <header className="sidebar rail">
-      <Link className="sidebar__logo" href="/" aria-label="I CS YOU CAMP — กลับหน้าหลัก">
+      <Link className="sidebar__logo" href="/" aria-label="Lhangjor — กลับหน้าหลัก">
         <Image src="/images/logo.svg" alt="" width={66} height={83} unoptimized loading="eager" />
       </Link>
       <nav className="rail__nav" aria-label="เมนูหลัก">
