@@ -371,7 +371,7 @@
 }
 .activity__lead {
   grid-area: 1 / 1;
-  min-height: calc(246 * var(--u)); /* 8 lines + the gap under the question */
+  min-height: calc(188 * var(--u)); /* 6 lines + the gap under the question */
   color: var(--text-soft);
   font: 300 calc(21.5 * var(--u)) / calc(30 * var(--u)) var(--font-sans);
   letter-spacing: 0.015em;
@@ -396,7 +396,7 @@
 .carousel__controls {
   display: flex;
   align-items: center;
-  margin: calc(40 * var(--u)) 0 0 calc(2 * var(--u));
+  margin: calc(62.6 * var(--u)) 0 0 calc(2 * var(--u));
 }
 
 .carousel__btn {
@@ -895,7 +895,6 @@
     line-height: 1.75;
   }
   .about__body p + p { margin-top: 1.1em; }
-  .br-desktop { display: none; }
   .about__art {
     position: relative;
     left: auto;
