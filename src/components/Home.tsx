@@ -74,15 +74,12 @@ function About() {
         <h2 className="about__title" id="about-title">หลังจอ Com Sci คืออะไร?</h2>
         <div className="about__body">
           <p>
-            หลังจอคอมไซน์คือค่ายที่จัดขึ้นสำหรับน้องๆมัธยมศึกษาตอนปลายที่มีความสนใจและอยากค้นหาตัวเองในสาย
-            เทคโนโลยี โดยไม่จำเป็นต้องมีพื้นฐานมาก่อน ตลอดระยะเวลาในค่าย
-            น้องๆจะได้เรียนรู้ผ่านกิจกรรมที่ออกแบบมาให้เข้าใจง่าย สนุก และได้ลองลงมือปฏิบัติจริง
+            หลังจอคอมไซน์เป็นค่ายสำหรับน้องๆ มัธยมปลายที่อยากค้นหาตัวเองในสายเทคโนโลยี
+            ไม่ต้องมีพื้นฐานมาก่อน กิจกรรมเข้าใจง่าย สนุก และได้ลงมือทำจริง
           </p>
           <p>
-            นอกจากเนื้อหาวิชาการและทักษะที่นำไปต่อยอดได้จริงแล้วค่ายนี้ยังเป็นพื้นที่เปิดกว้างให้ทุกคน
-            <br className="br-desktop" />{" "}
-            ได้แลกเปลี่ยนไอเดียถามตอบทุกข้อสงสัยเกี่ยวกับการเรียนและอาชีพในอนาคตกับพี่ๆ
-            พร้อมสร้างมิตรภาพดีๆ จากเพื่อนใหม่ที่มีความสนใจเดียวกัน
+            ใครสงสัยเรื่องการเรียนหรืออาชีพในอนาคต ถามพี่ๆ ได้เลย
+            แถมยังได้เพื่อนใหม่ที่สนใจเรื่องเดียวกันกลับไปด้วย
           </p>
         </div>
       </div>
@@ -161,12 +158,16 @@ function Footer() {
             <Fragment key={line}>{i > 0 && <br />}{line}</Fragment>
           ))}
         </p>
-        <h2 className="footer__label footer__label--sponsors" lang="en">Sponsors</h2>
-        <ul className="sponsors">
-          {camp.sponsors.map((s, i) => (
-            <li key={i}><Image src={s.image} alt={s.name} width={242} height={221} unoptimized /></li>
-          ))}
-        </ul>
+        {camp.sponsors.length > 0 && (
+          <>
+            <h2 className="footer__label footer__label--sponsors" lang="en">Sponsors</h2>
+            <ul className="sponsors">
+              {camp.sponsors.map((s, i) => (
+                <li key={i}><Image src={s.image} alt={s.name} width={242} height={221} unoptimized /></li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
     </footer>
   );

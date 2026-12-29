@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { camp } from "@/content";
 import { useSession } from "@/lib/session";
 import { Avatar } from "./Avatar";
 
@@ -11,7 +12,7 @@ const sections = [
   { id: "about", label: "เกี่ยวกับค่าย" },
   { id: "activity", label: "กิจกรรมในค่าย" },
   { id: "schedule", label: "กำหนดการ" },
-  { id: "sponsors", label: "ผู้จัดและผู้สนับสนุน" },
+  { id: "sponsors", label: camp.sponsors.length ? "ผู้จัดและผู้สนับสนุน" : "ผู้จัด" },
 ];
 const LAST = sections.length - 1;
 const number = (i: number) => String(i + 1).padStart(2, "0");

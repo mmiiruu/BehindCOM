@@ -9,12 +9,14 @@ import { Sparkle } from "./Sprite";
 const { tracks } = camp;
 const COUNT = tracks.length;
 /** นานพอให้อ่านคำอธิบายจบ */
-const DELAY = 4200;
+const DELAY = 9000;
 /** ระยะที่คำอธิบายเลื่อนเข้าออก */
 const SHIFT = 48;
 
 // มีสำเนาหน้าหลังอย่างละชุด การ์ดจึงเลื่อนวนได้ไม่รู้จบ ใบจริงอยู่ชุดกลาง
 const slides = [...tracks, ...tracks, ...tracks];
+/** ไม่ให้ ๆ หลุดไปขึ้นต้นบรรทัดใหม่ */
+const keepRepeat = (text: string) => text.replaceAll(" ๆ", "\u00a0ๆ");
 const real = (i: number) => ((i % COUNT) + COUNT) % COUNT;
 
 /** กิจกรรมในค่าย: การ์ดเลื่อนเอง คำอธิบายด้านซ้ายเลื่อนตามการ์ด */
@@ -94,7 +96,7 @@ export function Activity() {
             const style = on ? { "--from": `${dir * SHIFT}px` } : dir ? { translate: `${-dir * SHIFT}px 0` } : undefined;
             return (
               <p key={t.id} id={`track-${t.id}`} className={`activity__lead${on ? " is-active" : ""}`} data-moved={dir ? "" : undefined} style={style as CSSProperties}>
-                {t.lead}
+                <strong>{keepRepeat(t.hook)}</strong> {keepRepeat(t.lead)}
               </p>
             );
           })}
