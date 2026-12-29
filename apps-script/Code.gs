@@ -848,7 +848,7 @@ function upload_(req) {
     if (!isOpen_(settings)) fail_('closed');
     const row = findRow_(main, email);
     if (row && !editable_(readRow_(main, row), settings)) fail_('locked');
-    if (req.index === 0) clearParts_(email);
+    clearParts_(email, req.upload, req.index);
     uploadFolder_().createFile(Utilities.newBlob(String(req.data), 'text/plain', partName_(email, req.upload, req.index)));
   });
   return { ok: true };
@@ -872,13 +872,15 @@ function joinParts_(email, f) {
   f.mime = 'application/pdf';
 }
 
-/** ลบส่วนที่พักไว้ของน้องคนนี้ และของคนอื่นที่ค้างเกิน 1 วันเพราะไม่ได้กดส่งต่อ */
-function clearParts_(email) {
+/** ลบส่วนที่พักไว้ของน้องคนนี้ และของคนอื่นที่ค้างเกิน 1 วันเพราะไม่ได้กดส่งต่อ ถ้าระบุ upload จะเหลือเฉพาะส่วนอื่นของไฟล์นั้น หนึ่งคนจึงพักไว้ได้ไฟล์เดียว */
+function clearParts_(email, upload, index) {
   const files = uploadFolder_().getFiles();
   const old = Date.now() - 24 * 60 * 60 * 1000;
   while (files.hasNext()) {
     const file = files.next();
-    if (file.getName().indexOf(email + ' ') === 0 || file.getDateCreated().getTime() < old) file.setTrashed(true);
+    const name = file.getName();
+    const current = upload && name.indexOf(email + ' ' + upload + ' ') === 0 && name !== partName_(email, upload, index);
+    if ((name.indexOf(email + ' ') === 0 && !current) || file.getDateCreated().getTime() < old) file.setTrashed(true);
   }
 }
 
