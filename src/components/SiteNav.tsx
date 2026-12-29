@@ -94,7 +94,7 @@ export function SiteNav() {
 
   return (
     <header className="sidebar">
-      <a className="sidebar__logo" href="#top" onClick={(e) => follow(e, 0)} aria-label="I CS YOU CAMP — กลับขึ้นด้านบน">
+      <a className="sidebar__logo" href="#top" onClick={(e) => follow(e, 0)} aria-label="Lhangjor — กลับขึ้นด้านบน">
         <Image src="/images/logo.svg" alt="" width={66} height={83} unoptimized loading="eager" />
       </a>
 

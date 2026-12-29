@@ -63,7 +63,7 @@ const tracks: Track[] = [
 
 export const camp = {
   name: "หลังจอ COMSCI",
-  nameEn: "I CS YOU CAMP",
+  nameEn: "Lhangjor",
   description: "หลังจอ COMSCI — เปิดโลกการเรียนรู้ ค้นหาตัวตนที่ใช่ ค่ายสำหรับน้องๆ มัธยมปลายที่อยากลองสายเทคโนโลยี",
 
   /** เปลี่ยนเป็นลิงก์ Google Form ได้ เช่น "https://forms.gle/xxxx" */
