@@ -205,7 +205,7 @@ export function RegisterFlow() {
     const sure = await ask(
       submitted
         ? { title: "บันทึกการแก้ไขใบสมัคร?", text: "ฉบับใหม่จะแทนฉบับเดิม และยังแก้ไขได้อีกจนถึงวันปิดรับสมัคร", ok: "บันทึกการแก้ไข", cancel: "กลับไปตรวจทาน" }
-        : { title: "ส่งใบสมัครเลยไหม?", text: "ตรวจทานข้อมูลให้เรียบร้อยก่อนนะ หลังส่งแล้วยังแก้ไขได้จนถึงวันปิดรับสมัคร", ok: "ส่งใบสมัคร", cancel: "กลับไปตรวจทาน" },
+        : { title: "ส่งใบสมัครเลยไหม?", text: "ส่งแล้วยังแก้ไขได้จนถึงวันปิดรับสมัคร", ok: "ส่งใบสมัคร", cancel: "กลับไปตรวจทาน" },
     );
     if (sure) await send();
   };
@@ -276,10 +276,10 @@ export function RegisterFlow() {
       {phase === "ready" && <StatusNotice {...{ locked, closed, rules, note, submitted, retry }} />}
 
       <ul className="prep" aria-label="สิ่งที่ต้องเตรียม">
-        <li><b>บัญชี Google</b>ใช้บัญชีเดียวกันตอนดูผลประกาศ</li>
+        <li><b>บัญชี Google</b>ใช้บัญชีเดิมตอนดูผล</li>
         <li><b>เบอร์โทรผู้ปกครอง</b>สำหรับติดต่อเมื่อจำเป็น</li>
         <li><b>คลิปแนะนำตัว</b>ยาวไม่เกิน 2 นาที บน YouTube</li>
-        <li><b>เวลาทำโจทย์ 5 ข้อ</b>ไม่ต้องรีบ ร่างถูกบันทึกไว้ให้</li>
+        <li><b>เวลาทำโจทย์ 5 ข้อ</b>ทำไม่เสร็จ กลับมาทำต่อได้</li>
       </ul>
 
       {phase === "loading" && <div className="loading" role="status">กำลังโหลดใบสมัคร…</div>}
@@ -307,7 +307,7 @@ export function RegisterFlow() {
                 </a>
               ))}
             </nav>
-            <p className="save-state">คำตอบโจทย์เก็บไว้ในเครื่องนี้ ปิดแล้วกลับมาทำต่อได้ ส่วนข้อมูลส่วนตัวจะหายเมื่อปิดแท็บ ใช้เครื่องร่วมกับคนอื่นให้กดออกจากระบบเมื่อเลิกใช้</p>
+            <p className="save-state">คำตอบโจทย์เก็บไว้ในเครื่องนี้ กลับมาทำต่อได้ แต่ข้อมูลส่วนตัวจะหายเมื่อปิดแท็บ ถ้าใช้เครื่องร่วมกับคนอื่น อย่าลืมออกจากระบบ</p>
           </aside>
 
           <form className="register__form" ref={form} noValidate onSubmit={submit}>
@@ -337,7 +337,7 @@ export function RegisterFlow() {
                 </Section>
               ))}
 
-              <Section index={steps.length} title={REVIEW_TITLE} en="CONFIRM" intro="ดูให้แน่ใจว่าคำตอบด้านบนถูกต้อง แล้วติ๊กข้อที่จำเป็นให้ครบก่อนส่ง">
+              <Section index={steps.length} title={REVIEW_TITLE} en="CONFIRM" intro="ตรวจคำตอบด้านบนอีกรอบ แล้วติ๊กข้อที่จำเป็นก่อนส่ง">
                 <div className="form-grid">
                   {consents.map((c) => (
                     <div key={c.id} className={`field field--l${errorOf(c.id) ? " has-error" : ""}`}>

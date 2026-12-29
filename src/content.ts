@@ -83,6 +83,6 @@ export const camp = {
 
   organizer: ["ชุมนุมนิสิตภาควิชาวิทยาการคอมพิวเตอร์", "มหาวิทยาลัยเกษตรศาสตร์"],
 
-  // TODO: เปลี่ยนเป็นโลโก้ผู้สนับสนุนจริง
-  sponsors: Array.from({ length: 5 }, () => ({ name: "ผู้สนับสนุน (รอโลโก้)", image: "/images/sponsor-placeholder.png" })),
+  /** ว่าง = ซ่อนส่วน Sponsors ในหน้าแรก ใส่โลโก้เมื่อไรก็ขึ้นเอง เช่น { name: "ชื่อผู้สนับสนุน", image: "/images/sponsors/xxx.png" } */
+  sponsors: [] as { name: string; image: string }[],
 };

@@ -158,12 +158,16 @@ function Footer() {
             <Fragment key={line}>{i > 0 && <br />}{line}</Fragment>
           ))}
         </p>
-        <h2 className="footer__label footer__label--sponsors" lang="en">Sponsors</h2>
-        <ul className="sponsors">
-          {camp.sponsors.map((s, i) => (
-            <li key={i}><Image src={s.image} alt={s.name} width={242} height={221} unoptimized /></li>
-          ))}
-        </ul>
+        {camp.sponsors.length > 0 && (
+          <>
+            <h2 className="footer__label footer__label--sponsors" lang="en">Sponsors</h2>
+            <ul className="sponsors">
+              {camp.sponsors.map((s, i) => (
+                <li key={i}><Image src={s.image} alt={s.name} width={242} height={221} unoptimized /></li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
     </footer>
   );

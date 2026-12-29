@@ -23,7 +23,6 @@ export default function RegisterPage() {
           <h1 className="page-title">สมัครเข้าค่ายหลังจอ Com Sci</h1>
           <p className="page-lead">
             ค่าย 3 วัน 2 คืนสำหรับน้องมัธยมปลายที่อยากลองสายเทคโนโลยี ไม่ต้องมีพื้นฐานมาก่อน
-            กรอกใบสมัครให้ครบแล้วกดส่งได้เลย ระบบจะบันทึกร่างให้ระหว่างกรอก
           </p>
           <ul className="meta">
             <li>เปิดรับสมัคร <b>{rangeText(apply, MONTHS_SHORT)}</b></li>
