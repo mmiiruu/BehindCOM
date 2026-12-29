@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, type DragEvent } from "react";
+import { useState, type DragEvent, type FocusEvent } from "react";
 import { MONTHS, type Field } from "@/form";
 import type { Photo } from "./draft";
 
-// ม.ปลายปีการศึกษานี้ เผื่อน้องที่เรียนเร็วหรือช้า
+// ม.3–ม.5 ปีการศึกษานี้ เผื่อน้องที่เรียนเร็วหรือช้า
 const YEARS = Array.from({ length: 10 }, (_, i) => 2556 - i);
 // รูปถูกย่อในเครื่องก่อนส่ง จึงรับไฟล์ใหญ่ได้
 const MAX_PHOTO = 15 * 1024 * 1024;
@@ -20,42 +20,34 @@ type Props = {
 };
 
 export function FieldInput({ field: f, value, error, photo, onChange, onPhoto, onBlur }: Props) {
-  const noteId = `${f.id}-note`;
-  const common = {
-    id: f.id,
-    "aria-invalid": !!error,
-    "aria-describedby": [f.help && `${f.id}-help`, (error || f.hint) && noteId].filter(Boolean).join(" ") || undefined,
-    "aria-required": !f.optional,
-  } as const;
+  const errorId = `${f.id}-error`;
+  const describedBy = [f.help && `${f.id}-help`, f.hint && `${f.id}-hint`, error && errorId].filter(Boolean).join(" ") || undefined;
+  const cls = `field field--${f.half ? "m" : "l"}${error ? " has-error" : ""}`;
   const label = (
     <>
       {f.label}
-      {f.optional && <span className="optional"> (ไม่บังคับ)</span>}
+      {f.optional ? <span className="optional"> (ถ้ามี)</span> : <span className="req" aria-hidden="true">*</span>}
     </>
   );
-  const help = f.help && <p className="help" id={`${f.id}-help`}>{f.help}</p>;
-  const long = f.type === "textarea";
-  const note = (
-    <div className="note" id={noteId}>
-      {error ? <p className="error">{error}</p> : f.hint && <p>{f.hint}</p>}
-      {long && <p className="count">{value.length}/{f.maxLength}</p>}
-    </div>
-  );
-  const cls = `field-row${f.half ? " field-row--half" : ""}`;
+  const help = f.help && <p className="field__help" id={`${f.id}-help`}>{f.help}</p>;
+  const hint = f.hint && <p className="field__hint" id={`${f.id}-hint`}>{f.hint}</p>;
+  const problem = <p className="field__error" id={errorId}>{error}</p>;
+  const leave = (e: FocusEvent) => !e.currentTarget.contains(e.relatedTarget) && onBlur();
 
   if (f.type === "choice")
     return (
-      <fieldset className={cls} id={f.id} aria-describedby={error ? noteId : undefined}>
+      <fieldset className={cls} id={f.id} aria-describedby={describedBy} onBlur={leave}>
         <legend>{label}</legend>
-        <div className="choices" data-invalid={!!error}>
+        <div className="choices">
           {f.options!.map((o) => (
-            <label key={o}>
+            <label className="choice" key={o}>
               <input type="radio" name={f.id} value={o} checked={value === o} onChange={() => onChange(o)} />
-              <span>{o}</span>
+              {o}
             </label>
           ))}
         </div>
-        {note}
+        {hint}
+        {problem}
       </fieldset>
     );
 
@@ -68,61 +60,66 @@ export function FieldInput({ field: f, value, error, photo, onChange, onPhoto, o
       ["ปี พ.ศ.", "bday-year", YEARS.map((y) => [`${y}`, `${y}`])],
     ];
     return (
-      <fieldset
-        className={cls}
-        id={f.id}
-        aria-describedby={error ? noteId : undefined}
-        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && onBlur()}
-      >
+      <fieldset className={cls} id={f.id} aria-describedby={describedBy} onBlur={leave}>
         <legend>{label}</legend>
         <div className="birthdate">
           {selects.map(([name, auto, options], i) => (
-            <span className="select" key={name}>
-              <select aria-label={name} autoComplete={auto} aria-invalid={!!error} value={parts[i]} onChange={(e) => set(i, e.target.value)}>
-                <option value="" disabled>{name}</option>
-                {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-              </select>
-            </span>
+            <select className="input" key={name} aria-label={name} autoComplete={auto} aria-invalid={!!error} value={parts[i]} onChange={(e) => set(i, e.target.value)}>
+              <option value="" disabled>{name}</option>
+              {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+            </select>
           ))}
         </div>
-        {note}
+        {hint}
+        {problem}
       </fieldset>
     );
   }
 
-  if (f.type === "photo") return <PhotoInput {...{ field: f, error, photo, onPhoto, cls }} />;
+  if (f.type === "photo") return <PhotoInput {...{ field: f, error, photo, onPhoto }} />;
+
+  const common = {
+    id: f.id,
+    className: "input",
+    value,
+    "aria-invalid": !!error,
+    "aria-describedby": describedBy,
+    "aria-required": !f.optional,
+    onBlur,
+    onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+  } as const;
 
   return (
     <div className={cls}>
-      <label htmlFor={f.id}>{label}</label>
+      <label className="field__label" htmlFor={f.id}>{label}</label>
       {help}
-      {long ? (
-        <textarea {...common} rows={6} maxLength={f.maxLength} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} />
+      {f.type === "textarea" ? (
+        <>
+          <textarea {...common} rows={6} maxLength={f.maxLength} />
+          <span className="field__count" aria-hidden="true">{value.length}/{f.maxLength}</span>
+        </>
       ) : f.type === "select" ? (
-        <span className="select">
-          <select {...common} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur}>
-            <option value="" disabled>เลือก</option>
-            {f.options!.map((o) => <option key={o}>{o}</option>)}
-          </select>
-        </span>
+        <select {...common}>
+          <option value="">— เลือก —</option>
+          {f.options!.map((o) => <option key={o}>{o}</option>)}
+        </select>
       ) : (
         <input
           {...common}
           type={f.type === "tel" ? "tel" : "text"}
           inputMode={f.type === "tel" ? "tel" : f.type === "youtube" ? "url" : undefined}
+          spellCheck={f.type === "youtube" ? false : undefined}
           autoComplete={f.autoComplete ?? "off"}
           maxLength={f.maxLength ?? (f.type === "tel" ? 14 : undefined)}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onBlur={onBlur}
         />
       )}
-      {note}
+      {hint}
+      {problem}
     </div>
   );
 }
 
-function PhotoInput({ field: f, error, photo, onPhoto, cls }: Pick<Props, "field" | "error" | "photo" | "onPhoto"> & { cls: string }) {
+function PhotoInput({ field: f, error, photo, onPhoto }: Pick<Props, "field" | "error" | "photo" | "onPhoto">) {
   const [problem, setProblem] = useState("");
   const [over, setOver] = useState(false);
   const message = problem || error;
@@ -142,8 +139,8 @@ function PhotoInput({ field: f, error, photo, onPhoto, cls }: Pick<Props, "field
   };
 
   return (
-    <div className={cls}>
-      <label htmlFor={f.id}>{f.label}</label>
+    <div className={`field field--l${message ? " has-error" : ""}`}>
+      <label className="field__label" htmlFor={f.id}>{f.label}<span className="req" aria-hidden="true">*</span></label>
       <div className="photo" data-over={over} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
         {photo && (
           // eslint-disable-next-line @next/next/no-img-element -- รูปจากเครื่องผู้ใช้
@@ -151,23 +148,22 @@ function PhotoInput({ field: f, error, photo, onPhoto, cls }: Pick<Props, "field
         )}
         <div>
           <p>{photo ? photo.name : "ลากรูปมาวาง หรือเลือกจากเครื่อง"}</p>
-          <span className="photo__pick btn btn--quiet btn--small">
+          <span className="photo__pick button button--small">
             {photo ? "เปลี่ยนรูป" : "เลือกรูป"}
             <input
               id={f.id}
               type="file"
               accept="image/jpeg,image/png,image/webp"
               aria-invalid={!!message}
-              aria-describedby={`${f.id}-note`}
+              aria-describedby={`${f.id}-error`}
               aria-required
               onChange={(e) => { take(e.target.files?.[0]); e.target.value = ""; }}
             />
           </span>
         </div>
       </div>
-      <div className="note" id={`${f.id}-note`}>
-        {message ? <p className="error">{message}</p> : <p>{f.hint}</p>}
-      </div>
+      {f.hint && <p className="field__hint">{f.hint}</p>}
+      <p className="field__error" id={`${f.id}-error`}>{message}</p>
     </div>
   );
 }

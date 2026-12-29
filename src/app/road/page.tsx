@@ -1,14 +1,6 @@
-import type { Metadata } from "next";
-import { Home } from "@/components/Home";
-import "../home.css";
+import { redirect } from "next/navigation";
 
-// หน้าแรกฉบับถนน เนื้อหาเดียวกับหน้า / ไม่ให้ค้นเจอแยก
-export const metadata: Metadata = {
-  title: "ฉบับถนน",
-  alternates: { canonical: "/" },
-  robots: { index: false },
-};
-
+// หน้าแรกฉบับเก่า ลิงก์ที่เคยส่งไปแล้วให้พากลับหน้าแรก
 export default function Page() {
-  return <Home look="road" />;
+  redirect("/");
 }

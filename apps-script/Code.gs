@@ -34,6 +34,15 @@ const ANSWER_TEXT = { confirmed: 'ยืนยันสิทธิ์', decline
 const ROLES = ['applicant', 'reader', 'selector', 'admin'];
 const STAFF = ['reader', 'selector', 'admin'];
 const DEFAULT_SETTINGS = { open: true, closeAt: '', announce: false, confirmBy: '' };
+const PDPA_TAB = 'การยินยอม_PDPA';
+const PDPA_BASE = ['user_id', 'อีเมล', 'consent_version', 'accepted', 'accepted_at', 'รายละเอียด'];
+const DOCS_TAB = 'เอกสารผู้สมัคร';
+const DOCS_BASE = [
+  'รหัสเอกสาร', 'เลขที่ใบสมัคร', 'อีเมล', 'ประเภทเอกสาร', 'ชื่อไฟล์', 'ประเภทไฟล์',
+  'ขนาดไฟล์', 'Drive File ID', 'ลิงก์ไฟล์', 'สถานะ', 'หมายเหตุ', 'อัปโหลดเมื่อ', 'ตรวจล่าสุด', 'ผู้ตรวจ',
+];
+const DOCS_FOLDER_NAME = 'เอกสารผู้สมัคร หลังจอ Comsci';
+const DOC_STATUS_TEXT = { pending: 'รอตรวจ', approved: 'ผ่าน', needs_revision: 'ต้องแก้ไข' };
 
 /** กด Run ฟังก์ชันนี้ครั้งแรกครั้งเดียว: ขอสิทธิ์ สร้างแท็บ สร้างโฟลเดอร์รูป และสร้างรหัสลับ */
 function setup() {
@@ -46,8 +55,11 @@ function setup() {
   tab_(book, DELETED_TAB, MAIN_BASE);
   tab_(healthBook_(book), HEALTH_DELETED_TAB, HEALTH_BASE);
   tab_(book, LOG_TAB, LOG_BASE);
+  tab_(book, PDPA_TAB, PDPA_BASE);
+  tab_(book, DOCS_TAB, DOCS_BASE);
   protectTabs_(book);
   folder_();
+  docsFolder_();
   Logger.log('APPS_SCRIPT_SECRET = ' + props.getProperty('SECRET'));
 }
 
@@ -66,6 +78,13 @@ function doPost(e) {
     else if (req.action === 'answers') res = answers_(req);
     else if (req.action === 'confirm') res = confirm_(req);
     else if (req.action === 'login') res = login_(req);
+    else if (req.action === 'pdpa.status') res = pdpaStatus_(req);
+    else if (req.action === 'pdpa.consent') res = pdpaConsent_(req);
+    else if (req.action === 'documents.upload') res = documentsUpload_(req);
+    else if (req.action === 'documents.list') res = documentsList_(req);
+    else if (req.action === 'documents.get') res = documentsGet_(req);
+    else if (req.action === 'documents.file') res = documentsFile_(req);
+    else if (req.action === 'documents.status') res = documentsStatus_(req);
     else if (ADMIN_ACTIONS[req.action]) res = admin_(req);
     else res = { ok: false, error: 'unknown_action' };
   } catch (err) {
@@ -773,7 +792,7 @@ function answers_(req) {
 function protectTabs_(book) {
   const health = healthBook_(book);
   [
-    [book, MAIN_TAB], [book, USERS_TAB], [book, DELETED_TAB], [book, LOG_TAB], [health, HEALTH_TAB], [health, HEALTH_DELETED_TAB],
+    [book, MAIN_TAB], [book, USERS_TAB], [book, DELETED_TAB], [book, LOG_TAB], [book, PDPA_TAB], [book, DOCS_TAB], [health, HEALTH_TAB], [health, HEALTH_DELETED_TAB],
   ].forEach(function (pair) {
     const sheet = pair[0].getSheetByName(pair[1]);
     const guard = sheet.getProtections(SpreadsheetApp.ProtectionType.SHEET)[0] || sheet.protect();
@@ -791,4 +810,211 @@ function onEdit(e) {
   if ([MAIN_TAB, HEALTH_TAB, USERS_TAB, DELETED_TAB, HEALTH_DELETED_TAB].indexOf(name) < 0) return;
   const id = e.range.getRow() > 1 ? sheet.getRange(e.range.getRow(), 1).getDisplayValue() : '';
   log_({ email: (e.user && e.user.getEmail()) || 'เจ้าของชีต', role: 'แก้ในชีต' }, 'แก้ในชีตโดยตรง', id, 'แท็บ ' + name + ' ช่อง ' + e.range.getA1Notation());
+}
+
+function pdpa_() {
+  return tab_(SpreadsheetApp.getActive(), PDPA_TAB, PDPA_BASE);
+}
+
+function pdpaStatus_(req) {
+  const email = String(req.email || '').toLowerCase();
+  if (!email) fail_('bad_request');
+  const currentVersion = String(req.current_version || '2026-01-v1');
+  const rows = readAll_(pdpa_()).filter(function (r) { return r.data['อีเมล'] === email; });
+  const last = rows.length ? rows[rows.length - 1].data : null;
+  const latest = last ? {
+    user_id: last['user_id'] || '',
+    email: last['อีเมล'] || email,
+    consent_version: last['consent_version'] || '',
+    accepted: last['accepted'] === 'ใช่' || last['accepted'] === 'true',
+    accepted_at: last['accepted_at'] || '',
+  } : null;
+  const accepted = Boolean(latest && latest.accepted && latest.consent_version === currentVersion);
+  return {
+    ok: true,
+    current_version: currentVersion,
+    accepted: accepted,
+    requires_reconsent: !accepted,
+    latest_consent: latest,
+  };
+}
+
+function pdpaConsent_(req) {
+  const email = String(req.email || '').toLowerCase();
+  if (!email || typeof req.accepted !== 'boolean') fail_('bad_request');
+  const currentVersion = String(req.current_version || '2026-01-v1');
+  const version = String(req.consent_version || currentVersion);
+  const userRow = saveUser_({ email: email, name: req.name || '' }, false);
+  const userId = userRow['รหัสผู้ใช้'] || email;
+  const now = now_();
+  locked_(function () {
+    const sheet = pdpa_();
+    writeRow_(sheet, sheet.getLastRow() + 1, {
+      user_id: userId,
+      'อีเมล': email,
+      consent_version: version,
+      accepted: req.accepted ? 'ใช่' : 'ไม่',
+      accepted_at: now,
+      'รายละเอียด': String(req.user_agent || '').slice(0, 200),
+    });
+    log_({ email: email, role: 'applicant' }, 'บันทึก PDPA', '', version + ': ' + (req.accepted ? 'ยินยอม' : 'ไม่ยินยอม'));
+  });
+  return pdpaStatus_({ email: email, current_version: currentVersion });
+}
+
+function docsFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('DOCS_FOLDER_ID');
+  if (id) {
+    try {
+      const f = DriveApp.getFolderById(id);
+      if (!f.isTrashed()) return f;
+    } catch (err) {}
+  }
+  const f = DriveApp.createFolder(DOCS_FOLDER_NAME);
+  props.setProperty('DOCS_FOLDER_ID', f.getId());
+  return f;
+}
+
+function docsTab_() {
+  return tab_(SpreadsheetApp.getActive(), DOCS_TAB, DOCS_BASE);
+}
+
+function docStatusKey_(text) {
+  return Object.keys(DOC_STATUS_TEXT).filter(function (k) {
+    return DOC_STATUS_TEXT[k] === text || k === text;
+  })[0] || 'pending';
+}
+
+function toDoc_(data) {
+  return {
+    id: data['รหัสเอกสาร'] || '',
+    application_id: data['เลขที่ใบสมัคร'] || '',
+    email: data['อีเมล'] || '',
+    doc_type: data['ประเภทเอกสาร'] || '',
+    file_name: data['ชื่อไฟล์'] || '',
+    mime_type: data['ประเภทไฟล์'] || '',
+    size_bytes: Number(data['ขนาดไฟล์'] || 0),
+    status: docStatusKey_(data['สถานะ'] || ''),
+    note: data['หมายเหตุ'] || '',
+    uploaded_at: data['อัปโหลดเมื่อ'] || '',
+    reviewed_at: data['ตรวจล่าสุด'] || '',
+    reviewed_by: data['ผู้ตรวจ'] || '',
+  };
+}
+
+function actorOf_(req) {
+  const saved = saveUser_(req.actor, false);
+  return toUser_(saved, req.owners || []);
+}
+
+function documentsUpload_(req) {
+  const actor = actorOf_(req);
+  const main = main_();
+  const row = findRow_(main, actor.email);
+  if (!row) fail_('not_found');
+  const app = readRow_(main, row);
+  if (statusOf_(app) !== 'accepted') fail_('not_accepted');
+  if (answerOf_(app) !== 'confirmed') fail_('not_confirmed');
+
+  const appId = app['เลขที่'];
+  const docId = 'DOC-' + Utilities.getUuid().slice(0, 8).toUpperCase();
+  const safeName = String(req.file_name || 'document').replace(/[\\/:*?"<>|]/g, '_');
+  const bytes = Utilities.base64Decode(String(req.data_base64 || ''));
+  const blob = Utilities.newBlob(bytes, String(req.mime_type || 'application/octet-stream'), appId + '_' + docId + '_' + safeName);
+  const file = docsFolder_().createFile(blob);
+  const now = now_();
+
+  const record = {
+    'รหัสเอกสาร': docId,
+    'เลขที่ใบสมัคร': appId,
+    'อีเมล': actor.email,
+    'ประเภทเอกสาร': String(req.doc_type || ''),
+    'ชื่อไฟล์': safeName,
+    'ประเภทไฟล์': String(req.mime_type || ''),
+    'ขนาดไฟล์': String(req.size_bytes || bytes.length),
+    'Drive File ID': file.getId(),
+    'ลิงก์ไฟล์': file.getUrl(),
+    'สถานะ': DOC_STATUS_TEXT.pending,
+    'หมายเหตุ': '',
+    'อัปโหลดเมื่อ': now,
+    'ตรวจล่าสุด': '',
+    'ผู้ตรวจ': '',
+  };
+
+  locked_(function () {
+    const sheet = docsTab_();
+    writeRow_(sheet, sheet.getLastRow() + 1, record);
+    log_(actor, 'อัปโหลดเอกสาร', appId, docId + ' (' + record['ประเภทเอกสาร'] + ')');
+  });
+
+  return { ok: true, document: toDoc_(record) };
+}
+
+function documentsList_(req) {
+  const actor = actorOf_(req);
+  const isStaff = STAFF.indexOf(actor.role) >= 0;
+  const rows = readAll_(docsTab_()).filter(function (r) { return r.data['รหัสเอกสาร']; });
+  const filtered = rows.filter(function (r) {
+    if (!isStaff && r.data['อีเมล'] !== actor.email) return false;
+    if (req.application_id && r.data['เลขที่ใบสมัคร'] !== req.application_id) return false;
+    if (req.status && docStatusKey_(r.data['สถานะ']) !== req.status) return false;
+    return true;
+  });
+  return {
+    ok: true,
+    scope: isStaff ? 'staff' : 'self',
+    documents: filtered.map(function (r) { return toDoc_(r.data); }),
+  };
+}
+
+function findDocRow_(id) {
+  const sheet = docsTab_();
+  const row = findBy_(sheet, 'รหัสเอกสาร', String(id || ''));
+  if (!row) fail_('not_found');
+  return { sheet: sheet, row: row, data: readRow_(sheet, row) };
+}
+
+function documentsGet_(req) {
+  const actor = actorOf_(req);
+  const found = findDocRow_(req.id);
+  const isStaff = STAFF.indexOf(actor.role) >= 0;
+  if (!isStaff && found.data['อีเมล'] !== actor.email) fail_('no_permission');
+  return { ok: true, document: toDoc_(found.data) };
+}
+
+function documentsFile_(req) {
+  const actor = actorOf_(req);
+  const found = findDocRow_(req.id);
+  const isStaff = STAFF.indexOf(actor.role) >= 0;
+  if (!isStaff && found.data['อีเมล'] !== actor.email) fail_('no_permission');
+  const fileId = found.data['Drive File ID'];
+  if (!fileId) fail_('not_found');
+  const file = DriveApp.getFileById(fileId);
+  const blob = file.getBlob();
+  return {
+    ok: true,
+    file_name: found.data['ชื่อไฟล์'] || file.getName(),
+    mime_type: found.data['ประเภทไฟล์'] || blob.getContentType(),
+    data_base64: Utilities.base64Encode(blob.getBytes()),
+  };
+}
+
+function documentsStatus_(req) {
+  const actor = actorOf_(req);
+  if (actor.role !== 'selector' && actor.role !== 'admin') fail_('no_permission');
+  if (!(req.status in DOC_STATUS_TEXT)) fail_('bad_request');
+  const found = findDocRow_(req.id);
+  const now = now_();
+  const oldStatus = docStatusKey_(found.data['สถานะ']);
+  locked_(function () {
+    writeRow_(found.sheet, found.row, {
+      'สถานะ': DOC_STATUS_TEXT[req.status],
+      'หมายเหตุ': String(req.note || ''),
+      'ตรวจล่าสุด': now,
+      'ผู้ตรวจ': actor.email,
+    });
+    log_(actor, 'ตรวจเอกสาร', found.data['เลขที่ใบสมัคร'], found.data['รหัสเอกสาร'] + ': ' + oldStatus + ' → ' + req.status);
+  });
+  return { ok: true, document: toDoc_(readRow_(found.sheet, found.row)) };
 }

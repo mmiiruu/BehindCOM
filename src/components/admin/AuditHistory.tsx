@@ -8,22 +8,18 @@ export function AuditHistory({ id }: { id: string }) {
   return (
     <details className="adm-history">
       <summary>ประวัติการแก้ไข{items ? ` (${items.length})` : ""}</summary>
-      {items ? (
-        items.length ? (
-          <ul>
-            {items.map((h, i) => (
-              <li key={`${h.at}-${i}`}>
-                <b>{h.action}</b>
-                <p className="adm-sub">{when(h.at)} · {h.actor}</p>
-                {h.detail && <p className="adm-pre">{h.detail}</p>}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="adm-sub">ยังไม่มีการแก้ไข</p>
-        )
+      {items?.length ? (
+        <ul>
+          {items.map((h, i) => (
+            <li key={`${h.at}-${i}`}>
+              <b>{h.action}</b>
+              <p className="field__hint">{when(h.at)} · {h.actor}</p>
+              {h.detail && <p className="adm-pre">{h.detail}</p>}
+            </li>
+          ))}
+        </ul>
       ) : (
-        <p className="adm-sub">{error ?? "กำลังโหลด"}</p>
+        <p className="field__hint">{items ? "ยังไม่มีการแก้ไข" : (error ?? "กำลังโหลด")}</p>
       )}
     </details>
   );

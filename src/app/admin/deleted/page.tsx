@@ -1,7 +1,7 @@
 "use client";
 
 import { useViewer } from "@/components/admin/AdminShell";
-import { Empty, Freshness, fullName, Head, Problem, Skeleton, when } from "@/components/admin/ui";
+import { Empty, Freshness, fullName, Head, Loading, Problem, when } from "@/components/admin/ui";
 import { useDeleted } from "@/lib/admin/data";
 
 export default function AdminDeletedPage() {
@@ -15,26 +15,26 @@ export default function AdminDeletedPage() {
         <Freshness {...state} reload={() => void reload()} />
       </Head>
       {items?.length ? (
-        <div className="adm-table-wrap">
-          <table className="adm-table">
-            <thead><tr><th>ผู้สมัคร</th><th data-hide="phone">โรงเรียน</th><th>ลบเมื่อ</th></tr></thead>
+        <div className="table-wrap">
+          <table className="table table--still">
+            <thead><tr><th scope="col">ผู้สมัคร</th><th scope="col">โรงเรียน</th><th scope="col">ลบเมื่อ</th></tr></thead>
             <tbody>
               {items.map((a) => (
                 <tr key={a.id}>
-                  <td><b>{fullName(a)}</b><div className="adm-sub">{a.id} · {a.email}</div></td>
-                  <td data-hide="phone">{a.values.school}</td>
-                  <td>{when(a.deletedAt)}<div className="adm-sub">{a.deletedBy}</div></td>
+                  <td className="who"><b>{fullName(a)}</b><small>{a.id} · {a.email}</small></td>
+                  <td>{a.values.school}</td>
+                  <td className="who">{when(a.deletedAt)}<br /><small>{a.deletedBy}</small></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       ) : items ? (
-        <Empty title="ยังไม่มีใบสมัครที่ถูกลบ"><p>ใบที่ลบจากหน้าผู้สมัครจะมาอยู่ที่นี่</p></Empty>
+        <Empty title="ยังไม่มีใบสมัครที่ถูกลบ"><p className="card__sub">ใบที่ลบจากหน้าผู้สมัครจะมาอยู่ที่นี่</p></Empty>
       ) : state.error ? (
         <Problem message={state.error} retry={() => void reload()} />
       ) : (
-        <Skeleton rows={3} />
+        <Loading />
       )}
     </>
   );

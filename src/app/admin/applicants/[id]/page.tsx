@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useViewer } from "@/components/admin/AdminShell";
 import { AnswerEditor } from "@/components/admin/AnswerEditor";
 import { AuditHistory } from "@/components/admin/AuditHistory";
-import { Empty, fullName, Icon, Problem, Skeleton, Status, today, when } from "@/components/admin/ui";
+import { Empty, fullName, Head, Icon, Loading, Problem, Status, today, when } from "@/components/admin/ui";
 import { WaitlistRank } from "@/components/admin/WaitlistRank";
+import { ask } from "@/components/Feedback";
+import { Notice } from "@/components/Notice";
 import { consents, display, isVisible, steps, type Field } from "@/form";
 import { removedApplicant, savedApplicant, useApplicant, useApplicants, useFilters, useSettings } from "@/lib/admin/data";
 import { photoField } from "@/lib/admin/fields";
@@ -29,7 +31,8 @@ function youtubeEmbed(url: string) {
   }
 }
 
-const anchor = (i: number) => `part-${i + 1}`;
+// หน้าที่เพิ่งเปิดยังค้างอยู่ในเอกสาร จึงใส่เลขที่ใบสมัครไว้ใน id ไม่ให้ลิงก์พาไปผิดใบ
+const anchor = (id: string, part: number | "score") => `${id}-${part}`;
 const jump = (i: number) => (/^โจทย์ \d+/.exec(steps[i].nav ?? "") ?? [steps[i].title])[0];
 
 export default function AdminApplicantDetailPage() {
@@ -49,63 +52,67 @@ export default function AdminApplicantDetailPage() {
   return (
     <>
       <div className="adm-crumb">
-        <Link href={`/admin/applicants${query}`}><Icon name="back" />รายชื่อผู้สมัคร</Link>
+        <Link className="button button--quiet button--small" href={`/admin/applicants${query}`}><Icon name="back" />รายชื่อผู้สมัคร</Link>
         {at >= 0 && (
           <nav aria-label="เลื่อนดูใบสมัคร">
-            {prev ? <Link className="adm-iconbtn" href={prev} aria-label="ใบก่อนหน้า"><Icon name="back" /></Link> : <span className="adm-iconbtn" aria-hidden="true"><Icon name="back" /></span>}
+            {prev ? <Link className="button button--small adm-iconbtn" href={prev} aria-label="ใบก่อนหน้า"><Icon name="back" /></Link> : <span className="button button--small adm-iconbtn" aria-hidden="true"><Icon name="back" /></span>}
             <span>{at + 1} จาก {list.length}</span>
-            {next ? <Link className="adm-iconbtn" href={next} aria-label="ใบถัดไป"><Icon name="next" /></Link> : <span className="adm-iconbtn" aria-hidden="true"><Icon name="next" /></span>}
+            {next ? <Link className="button button--small adm-iconbtn" href={next} aria-label="ใบถัดไป"><Icon name="next" /></Link> : <span className="button button--small adm-iconbtn" aria-hidden="true"><Icon name="next" /></span>}
           </nav>
         )}
       </div>
 
       {applicant === null || (error && !applicant) ? (
         applicant === null ? (
-          <Empty title={`ไม่พบใบสมัคร ${id}`}><p>อาจถูกลบไปแล้ว ดูได้ในหน้าที่ลบแล้ว</p></Empty>
+          <Empty title={`ไม่พบใบสมัคร ${id}`}><p className="card__sub">อาจถูกลบไปแล้ว ดูได้ในหน้าที่ลบแล้ว</p></Empty>
         ) : (
           <Problem message={error!} retry={() => void reload()} />
         )
       ) : (
         <>
           {shown && (
-            <div className="adm-head">
-              <div>
-                <h1>{fullName(shown)}{shown.values.nickname && ` (${shown.values.nickname})`}</h1>
-                <p>
-                  {shown.id} · {shown.email} · ส่ง {when(shown.submittedAt)}
-                  {shown.updatedAt !== shown.submittedAt && ` · น้องแก้ล่าสุด ${when(shown.updatedAt)}`}
-                </p>
-              </div>
-              <div className="adm-head__side"><Status status={shown.status} rank={shown.waitlistRank} /></div>
-            </div>
+            <Head
+              title={`${fullName(shown)}${shown.values.nickname ? ` (${shown.values.nickname})` : ""}`}
+              note={`${shown.id} · ${shown.email} · ส่ง ${when(shown.submittedAt)}${shown.updatedAt !== shown.submittedAt ? ` · น้องแก้ล่าสุด ${when(shown.updatedAt)}` : ""}`}
+            >
+              <Status status={shown.status} rank={shown.waitlistRank} />
+            </Head>
           )}
-          {applicant ? <Detail key={applicant.id} applicant={applicant} query={query} /> : <Skeleton label="กำลังโหลดคำตอบ" />}
+          {applicant ? <Detail key={applicant.id} applicant={applicant} query={query} /> : <Loading label="กำลังโหลดคำตอบ…" />}
         </>
       )}
     </>
   );
 }
 
+const isLong = (f: Field) => f.type === "textarea" || f.type === "youtube" || /Code$/.test(f.id);
+
+/** คำตอบสั้นวางเป็นสองคอลัมน์ คำตอบยาวเต็มความกว้าง */
+function Answers({ fields, values }: { fields: Field[]; values: Record<string, string> }) {
+  const shown = fields.filter((f) => f.type !== "photo" && isVisible(f, values));
+  return [false, true].map((long) => {
+    const group = shown.filter((f) => isLong(f) === long);
+    return (
+      group.length > 0 && (
+        <dl key={String(long)} className={`qa${long ? " qa--long" : ""}`}>
+          {group.map((f) => <Fragment key={f.id}><dt>{f.label}</dt><dd><Answer f={f} values={values} /></dd></Fragment>)}
+        </dl>
+      )
+    );
+  });
+}
+
 function Answer({ f, values }: { f: Field; values: Record<string, string> }) {
   const text = display(f, values[f.id]);
-  const embed = f.type === "youtube" && text ? youtubeEmbed(text) : null;
-  const long = f.type === "textarea" || f.type === "youtube" || /Code$/.test(f.id);
+  if (!text) return <span className="adm-none">ไม่ได้ตอบ</span>;
+  if (/Code$/.test(f.id)) return <code>{text}</code>;
+  if (f.type !== "youtube" || !/^https?:\/\//.test(text)) return text;
+  const embed = youtubeEmbed(text);
   return (
-    <div className={long ? "adm-answer adm-answer--long" : "adm-answer"}>
-      <dt>{f.label}</dt>
-      <dd>
-        {!text ? (
-          <span className="adm-none">ไม่ได้ตอบ</span>
-        ) : f.type === "youtube" && /^https?:\/\//.test(text) ? (
-          <a href={text} target="_blank" rel="noopener noreferrer">{text}</a>
-        ) : /Code$/.test(f.id) ? (
-          <code>{text}</code>
-        ) : (
-          text
-        )}
-        {embed && <iframe src={embed} title="คลิปของผู้สมัคร" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen />}
-      </dd>
-    </div>
+    <>
+      <a href={text} target="_blank" rel="noopener noreferrer">{text}</a>
+      {embed && <iframe src={embed} title="คลิปของผู้สมัคร" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen />}
+    </>
   );
 }
 
@@ -119,7 +126,8 @@ function Detail({ applicant, query }: { applicant: ApplicantRecord; query: strin
   const canEdit = canEditOrDeleteApplicant(role);
 
   const remove = async () => {
-    if (!confirm(`ลบใบสมัคร ${applicant.id} ของ ${fullName(applicant)} ใช่ไหม ข้อมูลจะย้ายไปหน้าที่ลบแล้ว`)) return;
+    const sure = await ask({ title: `ลบใบสมัคร ${applicant.id}?`, text: `ใบสมัครของ ${fullName(applicant)} จะย้ายไปหน้าที่ลบแล้ว`, ok: "ลบใบสมัคร", danger: true });
+    if (!sure) return;
     setDeleting(true);
     setNotice("");
     try {
@@ -148,57 +156,53 @@ function Detail({ applicant, query }: { applicant: ApplicantRecord; query: strin
   return (
     <>
       {!!applicant.duplicates?.length && (
-        <div className="adm-note adm-note--warn">
-          <p>
-            น่าจะเป็นคนเดียวกับ{" "}
-            {applicant.duplicates.map((d, i) => (
-              <span key={d.id}>{i > 0 && ", "}<Link href={`/admin/applicants/${d.id}`}>{d.id}</Link> ({d.reasons.join(", ")}ตรงกัน)</span>
-            ))}
-          </p>
-        </div>
+        <Notice tone="warn">
+          น่าจะเป็นคนเดียวกับ{" "}
+          {applicant.duplicates.map((d, i) => (
+            <span key={d.id}>{i > 0 && ", "}<Link href={`/admin/applicants/${d.id}`}>{d.id}</Link> ({d.reasons.join(", ")}ตรงกัน)</span>
+          ))}
+        </Notice>
       )}
 
       <div className="adm-detail">
-        <article className="adm-answers">
-          <nav className="adm-jump" aria-label="ข้ามไปที่คำตอบ">
-            {steps.map((s, i) => <a key={s.title} href={`#${anchor(i)}`}>{jump(i)}</a>)}
-            <a className="adm-jump__score" href="#score">ให้คะแนน</a>
+        <div>
+          <nav className="adm-nav adm-jump" aria-label="ข้ามไปที่คำตอบ">
+            <a className="adm-jump__score" href={`#${anchor(applicant.id, "score")}`}>ให้คะแนน</a>
+            {steps.map((s, i) => <a key={s.title} href={`#${anchor(applicant.id, i + 1)}`}>{jump(i)}</a>)}
           </nav>
-          {steps.map((s, i) => (
-            <section key={s.title} id={anchor(i)}>
-              <h2>{s.nav ?? s.title}</h2>
-              {i === 0 && photoField && applicant.photoUrl && (
-                <a className="adm-photo" href={applicant.photoUrl} target="_blank" rel="noopener noreferrer">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- รูปจาก Google Drive */}
-                  <img src={applicant.photoUrl} alt="รูปถ่ายผู้สมัคร เปิดขนาดเต็ม" />
-                </a>
-              )}
-              <dl>
-                {s.fields.filter((f) => f.type !== "photo" && isVisible(f, applicant.values)).map((f) => <Answer key={f.id} f={f} values={applicant.values} />)}
+          <article className="card detail">
+            {steps.map((s, i) => (
+              <section key={s.title} id={anchor(applicant.id, i + 1)}>
+                <h3>{s.nav ?? s.title}</h3>
+                {i === 0 && photoField && applicant.photoUrl && (
+                  <a className="adm-photo" href={applicant.photoUrl} target="_blank" rel="noopener noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- รูปจาก Google Drive */}
+                    <img src={applicant.photoUrl} alt="รูปถ่ายผู้สมัคร เปิดขนาดเต็ม" />
+                  </a>
+                )}
+                <Answers fields={s.fields} values={applicant.values} />
+              </section>
+            ))}
+            <section>
+              <h3>ความยินยอม</h3>
+              <dl className="qa">
+                {consents.map((c) => <Fragment key={c.id}><dt>{c.short}</dt><dd>{applicant.consents[c.id] ? "ยินยอม" : "ไม่ยินยอม"}</dd></Fragment>)}
               </dl>
             </section>
-          ))}
-          <section>
-            <h2>ความยินยอม</h2>
-            <dl>
-              {consents.map((c) => (
-                <div className="adm-answer" key={c.id}><dt>{c.short}</dt><dd>{applicant.consents[c.id] ? "ยินยอม" : "ไม่ยินยอม"}</dd></div>
-              ))}
-            </dl>
-          </section>
-        </article>
+          </article>
+        </div>
 
-        <aside className="adm-panel" id="score" aria-label="ให้คะแนนและตัดสินผล">
+        <aside className="card adm-panel" id={anchor(applicant.id, "score")} aria-label="ให้คะแนนและตัดสินผล">
           <Review applicant={applicant} canScore={canScoreApplicant(role)} />
           {canDecideStatus(role) && <Decision applicant={applicant} />}
           <AuditHistory id={applicant.id} />
           {canEdit && (
-            <div className="adm-actions">
-              <button className="btn btn--quiet btn--small" type="button" onClick={() => { setNotice(""); setEditing(applicant); }}>แก้คำตอบ</button>
-              <button className="btn btn--quiet btn--small adm-danger" type="button" disabled={deleting} onClick={remove}>{deleting ? "กำลังลบ" : "ลบใบสมัคร"}</button>
+            <div className="actions">
+              <button className="button button--small" type="button" onClick={() => { setNotice(""); setEditing(applicant); }}>แก้คำตอบ</button>
+              <button className="button button--small button--danger" type="button" disabled={deleting} onClick={remove}>{deleting ? "กำลังลบ…" : "ลบใบสมัคร"}</button>
             </div>
           )}
-          {notice && <p className="adm-sub" role="status">{notice}</p>}
+          {notice && <p className="field__hint" role="status">{notice}</p>}
         </aside>
       </div>
     </>
@@ -240,7 +244,7 @@ function Review({ applicant, canScore }: { applicant: ApplicantRecord; canScore:
   if (!canScore)
     return (
       <section>
-        <h2>คะแนน</h2>
+        <h2 className="card__title">คะแนน</h2>
         <p className="adm-score">{applicant.score ?? "ยังไม่ให้คะแนน"}</p>
         <p className="adm-pre">{applicant.reviewerNotes || <span className="adm-none">ยังไม่มีความเห็น</span>}</p>
       </section>
@@ -248,19 +252,19 @@ function Review({ applicant, canScore }: { applicant: ApplicantRecord; canScore:
 
   return (
     <section>
-      <h2>คะแนน</h2>
+      <h2 className="card__title">คะแนน</h2>
       <fieldset disabled={saving}>
-        <label className="adm-field" htmlFor="score-input">
-          คะแนนรวม (0 ถึง 100)
-          <input id="score-input" className="adm-input" type="number" inputMode="decimal" min={0} max={100} value={score} onChange={(e) => edit({ score: e.target.value })} />
+        <label>
+          <span className="field__label">คะแนนรวม (0 ถึง 100)</span>
+          <input className="input adm-score__input" type="number" inputMode="decimal" min={0} max={100} value={score} onChange={(e) => edit({ score: e.target.value })} />
         </label>
-        <label className="adm-field" htmlFor="notes-input">
-          ความเห็นถึงทีมคัดเลือก
-          <textarea id="notes-input" className="adm-textarea" maxLength={5000} value={notes} onChange={(e) => edit({ notes: e.target.value })} />
+        <label>
+          <span className="field__label">ความเห็นถึงทีมคัดเลือก (ผู้สมัครไม่เห็น)</span>
+          <textarea className="input" rows={4} maxLength={5000} value={notes} onChange={(e) => edit({ notes: e.target.value })} />
         </label>
-        <button className="btn btn--small" type="button" disabled={!draft} onClick={save}>{saving ? "กำลังบันทึก" : "บันทึกคะแนน"}</button>
+        <button className="button button--primary button--small" type="button" disabled={!draft} onClick={save}>{saving ? "กำลังบันทึก…" : "บันทึกคะแนน"}</button>
       </fieldset>
-      {notice ? <p className={notice.bad ? "adm-field-error" : "adm-sub"} role="status">{notice.text}</p> : draft && <p className="adm-sub">ยังไม่ได้บันทึก</p>}
+      {notice ? <p className={notice.bad ? "field__error" : "field__hint"} role="status">{notice.text}</p> : draft && <p className="field__hint">ยังไม่ได้บันทึก</p>}
     </section>
   );
 }
@@ -278,7 +282,10 @@ function Decision({ applicant }: { applicant: ApplicantRecord }) {
 
   const save = async () => {
     if (chosen === applicant.status) return;
-    if (applicant.confirmation && !confirm(`น้องตอบรับไว้แล้ว (${CONFIRMATION_LABELS[applicant.confirmation]}) เปลี่ยนผลแล้วคำตอบนี้จะถูกล้าง ทำต่อไหม`)) return;
+    if (applicant.confirmation) {
+      const sure = await ask({ title: "เปลี่ยนผลของน้องไหม?", text: `น้องตอบรับไว้แล้ว (${CONFIRMATION_LABELS[applicant.confirmation]}) เปลี่ยนผลแล้วคำตอบนี้จะถูกล้าง`, ok: "เปลี่ยนผล" });
+      if (!sure) return;
+    }
     setSaving(true);
     setNotice(null);
     try {
@@ -294,24 +301,22 @@ function Decision({ applicant }: { applicant: ApplicantRecord }) {
 
   return (
     <section>
-      <h2>ผลการคัดเลือก</h2>
+      <h2 className="card__title">ผลการคัดเลือก</h2>
       <fieldset disabled={saving}>
-        <legend className="adm-hidden">เลือกผล</legend>
-        <div className="adm-choices">
+        <div className="status-picker" role="group" aria-label="ตั้งสถานะ">
           {CHOICES.map((c) => (
-            <label key={c}>
-              <input type="radio" name={`status-${applicant.id}`} value={c} checked={chosen === c} disabled={taking && FINAL.includes(c)} onChange={() => { setPick(c); setNotice(null); }} />
-              <Status status={c} />
-            </label>
+            <button key={c} type="button" aria-pressed={chosen === c} disabled={taking && FINAL.includes(c)} onClick={() => { setPick(c); setNotice(null); }}>
+              {STATUS_LABELS[c]}
+            </button>
           ))}
         </div>
-        {taking && <p className="adm-sub">ยังเปิดรับสมัครอยู่ <Link href="/admin/settings">ปิดรับ</Link>ก่อนจึงจะตัดสินผลได้</p>}
-        <button className="btn btn--small" type="button" disabled={chosen === applicant.status} onClick={save}>{saving ? "กำลังบันทึก" : "บันทึกผล"}</button>
+        {taking && <p className="field__hint">ยังเปิดรับสมัครอยู่ <Link href="/admin/settings">ปิดรับ</Link>ก่อนจึงจะตัดสินผลได้</p>}
+        <button className="button button--primary button--small" type="button" disabled={chosen === applicant.status} onClick={save}>{saving ? "กำลังบันทึก…" : "บันทึกผล"}</button>
       </fieldset>
-      {notice && <p className={notice.bad ? "adm-field-error" : "adm-sub"} role="status">{notice.text}</p>}
+      {notice && <p className={notice.bad ? "field__error" : "field__hint"} role="status">{notice.text}</p>}
       {applicant.status === "waitlist" && <WaitlistRank key={applicant.waitlistRank} applicant={applicant} onSaved={savedApplicant} />}
       {applicant.status === "accepted" && (
-        <p className="adm-sub">
+        <p className="field__hint">
           {CONFIRMATION_LABELS[applicant.confirmation ?? ""]}
           {applicant.confirmationAt && ` เมื่อ ${when(applicant.confirmationAt)}`}
           {applicant.confirmBy && ` ให้ยืนยันภายใน ${when(applicant.confirmBy)}`}

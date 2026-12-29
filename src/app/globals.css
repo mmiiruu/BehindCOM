@@ -1,94 +1,417 @@
-/* Hallmark · theme: custom · idea: "a hacked circle that repairs itself as you apply, on one black ground" · vibe: "quiet night, precise, something found" · genre: atmospheric · job: sign up
- * hero: one full-width line cutting through a broken circle · nav: edge-aligned · footer: contacts over the whole circle · imagery: one circle sliced into glitching strips (look "road" in content.ts swaps in the night road) · signature: the circle, broken in the hero, mended step by step in the form, whole at the end · colour: one ground, the palette lives on objects (circle, numerals, one slab, the open question, every "ค้นหา" marked like a find-in-page hit)
- * axes: dark/grotesk-sans/chromatic-violet · posture: committed, the five colours are the user's · contrast: pass · fold: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P5 H4 E4 S4 R4 V5 · weakest: R, the circle appears twice on Home; the second is the same circle, whole */
-@import "tailwindcss";
+/* ==========================================================================
+   I CS YOU CAMP: ตัวแปร รีเซ็ต และชิ้นส่วนที่ใช้ทุกหน้า (แถบด้านซ้าย ดาว รูปโปรไฟล์)
+   หน้าแรกอยู่ใน home.css หน้าอื่นอยู่ใน pages.css หลังบ้านเพิ่มจาก admin.css
+   ขนาดบนจอใหญ่เขียนเป็นพิกเซลของ Figma (กว้าง 1920) ผ่าน --u สัดส่วนจึงเท่าแบบทุกความกว้าง
+   ========================================================================== */
 
-@theme static {
-  /*
-   * ชุดสีที่ทีมให้มา พื้นทั้งเว็บใช้ midnight สีเดียว สีอื่นอยู่บนสิ่งของ ไม่ใช่พื้นของแต่ละช่วง
-   *   dawn = ของเด่น (วงกลม ปุ่ม ตัวเลข), indigo = เงาและสิ่งที่เลือกอยู่, dusk กับ night = กล่องและช่องกรอก
-   */
-  --color-midnight: #0d0d0d;
-  --color-night: #151326;
-  --color-dusk: #221e40;
-  --color-indigo: #303473;
-  --color-dawn: #8487bf;
-  /* เพิ่มเอง: ตัวหนังสือบนพื้นเข้ม และสีแจ้งข้อผิดพลาด */
-  --color-ink: #eeedf8;
-  --color-soft: #b9bae0;
-  --color-error: #ffb0a6;
-
-  --font-display: var(--font-chakra), "Noto Sans Thai", sans-serif;
-  --font-body: var(--font-anuphan), "Noto Sans Thai", sans-serif;
-
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-}
-
-/* ชุดสีที่สอง ลองใช้กับหน้า /road พื้นยังเป็น midnight สีเดียว
- *   dawn = แสงเช้า (ปุ่ม ตัวเลข คำที่ค้นเจอ), soft = ตัวหนังสือรอง */
-[data-look="road"] {
-  --color-night: #1d1a73;
-  --color-dusk: #4d3c73;
-  --color-indigo: #503f8c;
-  --color-dawn: #f2daac;
-  --color-soft: #919cd9;
-}
+/* ใช้ Tailwind โดยไม่เอา preflight เพราะดีไซน์นี้มีรีเซ็ตของตัวเองด้านล่าง */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
 
 :root {
-  --text-hero: clamp(2.75rem, 6.9vw, 6rem);
-  --text-h2: clamp(2rem, 1.2rem + 2.8vw, 3.5rem);
-  --text-h3: clamp(1.375rem, 1.1rem + 1vw, 2rem);
-  --text-lead: clamp(1.125rem, 1.05rem + 0.35vw, 1.375rem);
-  --text-sm: 0.9375rem;
-  --space-2xs: 4px;
-  --space-xs: 8px;
-  --space-sm: 12px;
-  --space-md: 16px;
-  --space-lg: 24px;
-  --space-xl: 40px;
-  --space-2xl: 64px;
-  --space-3xl: 96px;
-  --space-section: clamp(6rem, 13vw, 11rem);
-  --gutter: clamp(20px, 5vw, 72px);
-  --radius: 10px;
-  --nav: 72px;
+  --u: calc(100vw / 1920);
+
+  /* palette (from the Figma file) */
+  --gold: #f2daac;
+  --lilac: #b9a5ff;
+  --text-soft: #d9d1eb;
+  --sidebar-top: #14174a;
+  --sidebar-mid: #322455;
+  --sidebar-bottom: #180e36;
+  --bg-hero: #000;
+  --bg-about: #040405;
+  --bg-activity: #050508;
+  --bg-page: #000;
+
+  /* fonts */
+  --font-sans: var(--font-kanit), system-ui, sans-serif;
+  --font-round: var(--font-prompt), var(--font-kanit), system-ui, sans-serif;
+  --font-mono: var(--font-plex), ui-monospace, monospace;
+
+  /* 50 design px, but never so thin that the pager buttons get hard to hit */
+  --sidebar-w: max(calc(50 * var(--u)), 36px);
 }
 
-*, *::before, *::after { box-sizing: border-box; }
-html { overflow-x: clip; scroll-padding-top: calc(var(--nav) + var(--space-lg)); background: var(--color-midnight); scrollbar-color: var(--color-dawn) var(--color-midnight); -webkit-tap-highlight-color: transparent; }
-body { overflow-x: clip; margin: 0; color: var(--color-ink); font: 400 1.0625rem/1.7 var(--font-body); -webkit-font-smoothing: antialiased; accent-color: var(--color-dawn); caret-color: var(--color-dawn); }
-::selection { background: var(--color-dawn); color: var(--color-midnight); }
-h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: 600; line-height: 1.3; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
-h2 { font-size: var(--text-h2); }
-h3 { font-size: var(--text-h3); }
-p, ol, ul, dl, dd { margin: 0; padding: 0; text-wrap: pretty; }
-ol, ul { list-style: none; }
-a { color: inherit; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
-button, input, select, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; border-radius: var(--space-2xs); }
+/* Don't keep growing on very large screens */
+@media (min-width: 2400px) {
+  :root { --u: 1.25px; }
+}
 
-.wrap { width: 100%; max-width: calc(1280px + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
-.lead { font-size: var(--text-lead); line-height: 1.65; color: var(--color-soft); max-width: 34em; }
-.lead strong { display: block; font-weight: 500; color: var(--color-ink); }
-.wordmark { display: inline-flex; align-items: center; min-height: 44px; font: 600 1.0625rem/1.4 var(--font-display); text-decoration: none; white-space: nowrap; }
+/* ---------- reset ---------- */
+*,
+*::before,
+*::after { box-sizing: border-box; }
 
-.hero__stage, .close__stage, .side__stage { position: relative; }
-.hacked { color: var(--color-dawn); --ghost: var(--color-indigo); }
-.road, .hacked { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+* { margin: 0; padding: 0; }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-sm); min-height: 56px; padding: 0 var(--space-xl); border: 0; border-radius: var(--radius); background: var(--color-dawn); color: var(--color-midnight); font: 600 1.125rem/1.3 var(--font-display); text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms ease; }
-.btn:active { transform: scale(0.97); }
-.btn:focus-visible { border-radius: var(--radius); }
-.btn--small { min-height: 44px; padding: 0 var(--space-lg); font-size: 1rem; }
-.btn--quiet { background: transparent; color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-dawn); }
-@media (hover: hover) and (pointer: fine) {
-  .btn:hover { background: var(--color-ink); }
-  .btn--quiet:hover { background: var(--color-indigo); }
+html {
+  scroll-behavior: smooth;
+  background: var(--bg-page);
+}
+
+body {
+  color: #fff;
+  font-family: var(--font-sans);
+  background: var(--bg-page);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* ทุกหน้าอยู่ใน .site ซึ่งเว้นที่ให้แถบด้านซ้าย (มือถือเป็นแถบบน) */
+.site {
+  min-height: 100vh;
+  padding-left: var(--sidebar-w);
+}
+
+img,
+svg { display: block; }
+
+img { max-width: 100%; }
+
+a { color: inherit; text-decoration: none; }
+
+button { font: inherit; color: inherit; }
+
+ol,
+ul { list-style: none; }
+
+[hidden] { display: none !important; }
+
+.nowrap { white-space: nowrap; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* ==========================================================================
+   Shared pieces
+   ========================================================================== */
+
+/* 4-point sparkles */
+.sparkle {
+  position: absolute;
+  width: calc(var(--s, 82) * var(--u));
+  height: calc(var(--s, 82) * var(--u));
+  fill: currentColor;
+  pointer-events: none;
+}
+.sparkle--gold  { color: rgba(242, 218, 172, 0.75); }
+.sparkle--faint { color: rgba(242, 218, 172, 0.19); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sparkle { animation: twinkle 4.5s ease-in-out infinite; }
+  .sparkle:nth-of-type(2n) { animation-delay: -2s; }
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  50%      { opacity: 0.65; transform: scale(0.86) rotate(8deg); }
+}
+
+/* ==========================================================================
+   Sidebar
+   ========================================================================== */
+
+.sidebar {
+  /* --sb: one design px of the 50px rail (it has a minimum width, see --sidebar-w);
+     --su: the same, but also shrinking with the window height so nothing collides on short screens */
+  --sb: calc(var(--sidebar-w) / 50);
+  --su: min(var(--sb), calc(100vh / 1080));
+  position: fixed;
+  z-index: 50;
+  inset: 0 auto 0 0;
+  width: var(--sidebar-w);
+  background:
+    url("/images/sidebar-waves.svg") center / 100% 100% no-repeat,
+    linear-gradient(180deg, var(--sidebar-top) 0%, var(--sidebar-mid) 55%, var(--sidebar-bottom) 100%);
+}
+
+.sidebar__logo {
+  position: absolute;
+  left: calc(12.25 * var(--sb));
+  top: calc(34 * var(--su));
+  width: calc(25.75 * var(--sb));
+  transition: transform 0.2s ease;
+}
+.sidebar__logo:hover { transform: scale(1.08); }
+.sidebar__logo img { width: 100%; height: auto; }
+
+/* account: user icon → avatar once signed in (SiteNav.tsx) */
+.sidebar__account {
+  position: absolute;
+  left: 50%;
+  top: calc(96 * var(--su));
+  display: grid;
+  place-items: center;
+  width: calc(34 * var(--sb));
+  height: calc(34 * var(--sb));
+  translate: -50% 0;
+  border: max(1px, calc(1.5 * var(--sb))) solid rgba(255, 255, 255, 0.32);
+  border-radius: 50%;
+  background: rgba(8, 6, 26, 0.35);
+  overflow: hidden;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+}
+.sidebar__account:hover { border-color: var(--gold); background: rgba(8, 6, 26, 0.6); transform: scale(1.08); }
+.sidebar__account:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sidebar__account svg {
+  width: 56%;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.sidebar__account .avatar { width: 100%; height: 100%; font-size: calc(14 * var(--sb)); }
+
+/* ---------- section pager (01–05) ---------- */
+.pager {
+  --slot: calc(46 * var(--su));
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: calc(38 * var(--sb));
+  padding: calc(4 * var(--su)) 0;
+  border: max(1px, calc(1.5 * var(--sb))) solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(6, 5, 20, 0.5);
+  box-shadow: inset 0 0 calc(12 * var(--sb)) rgba(150, 130, 230, 0.12);
+}
+
+.pager__btn {
+  display: grid;
+  place-items: center;
+  width: calc(32 * var(--sb));
+  height: calc(34 * var(--su));
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--gold);
+  cursor: pointer;
+  transition: color 0.25s ease, background-color 0.2s ease;
+}
+.pager__btn svg {
+  width: calc(18 * var(--sb));
+  height: calc(18 * var(--sb));
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pager__btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+.pager__btn:active:not(:disabled) svg { transform: scale(0.9); }
+.pager__btn:disabled { color: rgba(255, 255, 255, 0.24); cursor: default; }
+.pager__btn:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+/* the numbers are one strip; --i (set by SiteNav.tsx) slides the current one into the middle slot */
+.pager__window {
+  position: relative;
+  width: 100%;
+  height: calc(var(--slot) * 3);
+  overflow: hidden;
+  -webkit-mask: linear-gradient(transparent, #000 34%, #000 66%, transparent);
+          mask: linear-gradient(transparent, #000 34%, #000 66%, transparent);
+}
+.pager__list {
+  transform: translateY(calc((1 - var(--i, 0)) * var(--slot)));
+  transition: transform 0.55s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.pager__num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%; /* vertical text would otherwise shrink to its line and hug the left */
+  height: var(--slot);
+  writing-mode: vertical-rl;
+  color: rgba(255, 255, 255, 0.55);
+  font: 700 calc(19 * var(--su)) / 1 var(--font-kode), ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  transition: color 0.3s ease, text-shadow 0.3s ease;
+}
+.pager__num:hover { color: #fff; }
+.pager__num[aria-current="true"] {
+  color: var(--gold);
+  text-shadow: 0 0 calc(10 * var(--su)) rgba(242, 218, 172, 0.5);
+}
+.pager__num:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+
+/* "02 · เกี่ยวกับค่าย" flyout: on hover, and briefly whenever the section changes */
+.pager__label {
+  position: absolute;
+  left: calc(100% + 16 * var(--u));
+  top: 50%;
+  padding: calc(9 * var(--u)) calc(18 * var(--u));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(14, 12, 32, 0.88);
+  box-shadow: 0 calc(6 * var(--u)) calc(24 * var(--u)) rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font: 400 max(calc(19 * var(--u)), 13px) / 1.3 var(--font-sans);
+  white-space: nowrap;
+  opacity: 0;
+  translate: calc(-8 * var(--u)) -50%;
+  pointer-events: none;
+  transition: opacity 0.3s ease, translate 0.3s ease;
+}
+.pager__label b { color: var(--gold); font: 700 1em/1 var(--font-kode), ui-monospace, monospace; margin-right: 0.5em; }
+.pager:hover .pager__label,
+.pager:focus-within .pager__label,
+.pager.is-flash .pager__label { opacity: 1; translate: 0 -50%; }
+.pager__label:empty { display: none; }
+
+/* "scroll down" arrows (Figma component: 5 chevrons light up top → bottom,
+   then switch off top → bottom). They jump to the next section too. */
+.chevrons {
+  position: absolute;
+  left: 50%;
+  bottom: calc(34 * var(--su));
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(1.5 * var(--su));
+  padding: calc(4 * var(--sb));
+  transition: opacity 0.4s ease, visibility 0.4s;
+}
+.chevrons.is-off { opacity: 0; visibility: hidden; }
+.chevrons svg {
+  width: calc(30 * var(--sb));
+  height: calc(18.75 * var(--su));
+  fill: none;
+  stroke: #e4e1ef;
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+.chevrons svg:last-child { opacity: 0.45; } /* static fallback */
+.chevrons:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chevrons svg,
+  .chevrons svg:last-child {
+    opacity: 0;
+    animation: chevron 2.6s linear infinite;
+  }
+  .chevrons svg:nth-child(2) { animation-delay: 0.16s; }
+  .chevrons svg:nth-child(3) { animation-delay: 0.32s; }
+  .chevrons svg:nth-child(4) { animation-delay: 0.48s; }
+  .chevrons svg:nth-child(5) { animation-delay: 0.64s; }
+}
+
+@keyframes chevron {
+  0%        { opacity: 0; }
+  7%, 48%   { opacity: 1; }
+  56%, 100% { opacity: 0; }
+}
+
+/* round avatar (initials or Google photo), shared with the other pages */
+.avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #6678a6, #3a2a6a);
+  color: #fff;
+  font-weight: 600;
+  line-height: 1;
+  object-fit: cover;
+  overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn { transition-property: background-color; }
-  .btn:active { transform: none; }
+  html { scroll-behavior: auto; }
+  .pager__list { transition: none; }
+}
+
+/* ==========================================================================
+   Tablet & mobile: sidebar becomes a top bar
+   ========================================================================== */
+
+@media (max-width: 899px) {
+  :root {
+    --u: clamp(0.4px, calc(100vw / 960), 0.72px);
+    --bar-h: 60px;
+  }
+
+  .site {
+    padding-left: 0;
+    padding-top: var(--bar-h);
+  }
+
+  .sparkle { width: calc(var(--s) * 1px); height: calc(var(--s) * 1px); }
+
+  /* sidebar → top bar */
+  .sidebar {
+    inset: 0 0 auto 0;
+    width: auto;
+    height: var(--bar-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 14px 0 20px;
+    background: linear-gradient(90deg, var(--sidebar-top) 0%, var(--sidebar-mid) 60%, var(--sidebar-bottom) 100%);
+    box-shadow: 0 2px 16px rgba(0, 0, 0, 0.35);
+  }
+  .sidebar__logo {
+    position: static;
+    width: 31px;
+    margin-right: auto;
+  }
+  .chevrons { display: none; }
+
+  /* pager lies down: ▲ [ 01 02 03 ] ▼ */
+  .pager {
+    --slot: 34px;
+    position: static;
+    translate: none;
+    flex-direction: row;
+    width: auto;
+    padding: 0 3px;
+    border-width: 1px;
+    border-radius: 12px;
+  }
+  .pager__btn { width: 36px; height: 40px; border-radius: 10px; }
+  .pager__btn svg { width: 20px; height: 20px; }
+  .pager__window {
+    width: calc(var(--slot) * 3);
+    height: 40px;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 34%, #000 66%, transparent);
+            mask: linear-gradient(90deg, transparent, #000 34%, #000 66%, transparent);
+  }
+  .pager__list {
+    display: flex;
+    height: 100%;
+    transform: translateX(calc((1 - var(--i, 0)) * var(--slot)));
+  }
+  .pager__num {
+    width: var(--slot);
+    height: 100%;
+    writing-mode: horizontal-tb;
+    font-size: 16px;
+    letter-spacing: 0.02em;
+  }
+  .pager__label { display: none; }
+
+  .sidebar__account {
+    position: static;
+    flex: none;
+    width: 38px;
+    height: 38px;
+    translate: none;
+    border-width: 1.5px;
+  }
+  .sidebar__account .avatar { font-size: 15px; }
 }
