@@ -14,6 +14,8 @@ export type Draft = {
   consents: Record<string, boolean>;
   photo?: Photo;
   savedPhoto?: boolean;
+  docs?: Record<string, File>;
+  savedDocs?: string[];
   /** มีคำตอบที่แก้แล้วแต่ยังไม่ได้ส่ง */
   edited: boolean;
   /** ฉบับในชีตที่คำตอบชุดนี้แก้ต่อมา ถ้ายังไม่เคยส่งจะไม่มี */
@@ -58,7 +60,7 @@ export function setDraft(patch: Partial<Draft>) {
   let stored = true;
   try {
     // รูปอยู่ในหน่วยความจำเท่านั้น เก็บลง storage ไม่ได้
-    sessionStorage.setItem(KEY, JSON.stringify({ ...state, photo: undefined }));
+    sessionStorage.setItem(KEY, JSON.stringify({ ...state, photo: undefined, docs: undefined }));
     const answers = Object.fromEntries(ANSWER_IDS.filter((id) => state.values[id]).map((id) => [id, state.values[id]]));
     if (!state.edited || !Object.keys(answers).length) localStorage.removeItem(ANSWERS_KEY);
     else localStorage.setItem(ANSWERS_KEY, JSON.stringify({ email: state.email, values: answers }));
@@ -71,7 +73,7 @@ export function setDraft(patch: Partial<Draft>) {
 
 export function clearDraft() {
   if (state.photo) URL.revokeObjectURL(state.photo.url);
-  setDraft({ ...EMPTY, photo: undefined, savedPhoto: undefined, submitted: undefined });
+  setDraft({ ...EMPTY, photo: undefined, savedPhoto: undefined, docs: undefined, savedDocs: undefined, submitted: undefined });
 }
 
 export function subscribe(listener: () => void) {

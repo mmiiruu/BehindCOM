@@ -3,24 +3,27 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from "react";
-import { ask, toast } from "@/components/Feedback";
+import { toast } from "@/components/Feedback";
 import { Notice } from "@/components/Notice";
-import { consents, isVisible, privacyDetail, problems, REVIEW_TITLE, steps } from "@/form";
-import { ApplyError, getAnswers, getStatus, sendApplication } from "@/lib/applicant";
+import { CONSENT_TITLE, consents, isVisible, pdpa, problems, steps } from "@/form";
+import { ApplyError, getAnswers, getStatus, sendApplication, uploadFile } from "@/lib/applicant";
 import type { ApplyRules } from "@/lib/apply";
 import { dayText, stampText } from "@/lib/dates";
 import { loadSession, loginUrl, takeNext } from "@/lib/session";
 import { Blocks } from "./Blocks";
+import { PdpaDialog, ReviewDialog } from "./ApplyDialogs";
 import { clearDraft, getDraft, serverDraft, setDraft, subscribe, unsent, type Draft } from "./draft";
 import { FieldInput } from "./FieldInput";
-import { shrinkPhoto } from "./photo";
+import { readDocument, shrinkPhoto } from "./photo";
 
 const SAVED_PHOTO = "ใช้รูปเดิมที่ส่งไว้";
+const SAVED_FILE = "ไฟล์เดิมที่ส่งไว้";
+const FILE_IDS = steps.flatMap((s) => s.fields).filter((f) => f.type === "file").map((f) => f.id);
 const PERSONAL_IDS = steps.filter((s) => s.personal).flatMap((s) => s.fields.map((f) => f.id));
 const PHOTO_ID = steps.flatMap((s) => s.fields).find((f) => f.type === "photo")?.id ?? "photo";
 /** ลำดับจากบนลงล่าง ใช้หาช่องแรกที่ต้องแก้ */
 const ORDER = [...steps.flatMap((s) => s.fields.map((f) => f.id)), ...consents.map((c) => c.id as string)];
-const NAV = [...steps.map((s) => s.nav ?? s.title), REVIEW_TITLE];
+const NAV = [...steps.map((s) => s.nav ?? s.title), CONSENT_TITLE];
 const sectionId = (i: number) => `part-${i + 1}`;
 const number = (i: number) => String(i + 1).padStart(2, "0");
 
@@ -43,6 +46,7 @@ export function RegisterFlow() {
   const [sending, setSending] = useState(false);
   const [current, setCurrent] = useState(0);
   const [round, setRound] = useState(0);
+  const [dialog, setDialog] = useState<"pdpa" | "review" | null>(null);
   const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -88,7 +92,7 @@ export function RegisterFlow() {
       const now = getDraft();
       if (!status.submitted) {
         // ทีมงานลบใบเดิมออกจากชีต คำตอบที่แก้ค้างไว้ยังส่งใหม่ได้
-        if (now.submitted) setDraft({ submitted: undefined, savedPhoto: false });
+        if (now.submitted) setDraft({ submitted: undefined, savedPhoto: false, savedDocs: [] });
         return { phase: "ready", rules };
       }
       const latest = { id: status.id, at: status.at };
@@ -107,6 +111,7 @@ export function RegisterFlow() {
         setDraft({
           submitted: { id: saved.id, at: saved.at },
           savedPhoto: saved.hasPhoto,
+          savedDocs: saved.files,
           values: { ...saved.values, ...typed },
           consents: { ...saved.consents, ...(unsent(d) && d.consents) },
         });
@@ -129,7 +134,8 @@ export function RegisterFlow() {
   const showForm = phase === "ready" && !locked;
 
   const photoName = photo?.name ?? (draft.savedPhoto ? SAVED_PHOTO : undefined);
-  const found: Problems = Object.assign({}, ...steps.map((s) => problems(s, values, photoName)));
+  const answers = { ...values, ...Object.fromEntries(FILE_IDS.map((id) => [id, draft.docs?.[id]?.name ?? (draft.savedDocs?.includes(id) ? SAVED_FILE : "")])) };
+  const found: Problems = Object.assign({}, ...steps.map((s) => problems(s, answers, photoName)));
   for (const c of consents) if (!c.optional && !given[c.id]) found[c.id] = "ต้องยินยอมข้อนี้ก่อนส่ง";
   const errorOf = (id: string) => refused[id] ?? (attempted || touched[id] ? found[id] : undefined) ?? "";
 
@@ -193,7 +199,7 @@ export function RegisterFlow() {
     show(id);
   };
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
     if (sending || closed) return;
     setAttempted(true);
@@ -202,12 +208,7 @@ export function RegisterFlow() {
       toast(`ยังกรอกไม่ครบหรือไม่ถูกต้อง ${bad.length} ข้อ`, "danger");
       return show(bad[0]);
     }
-    const sure = await ask(
-      submitted
-        ? { title: "บันทึกการแก้ไขใบสมัคร?", text: "ฉบับใหม่จะแทนฉบับเดิม และยังแก้ไขได้อีกจนถึงวันปิดรับสมัคร", ok: "บันทึกการแก้ไข", cancel: "กลับไปตรวจทาน" }
-        : { title: "ส่งใบสมัครเลยไหม?", text: "ตรวจทานข้อมูลให้เรียบร้อยก่อนนะ หลังส่งแล้วยังแก้ไขได้จนถึงวันปิดรับสมัคร", ok: "ส่งใบสมัคร", cancel: "กลับไปตรวจทาน" },
-    );
-    if (sure) await send();
+    setDialog("review");
   };
 
   const send = async () => {
@@ -223,7 +224,22 @@ export function RegisterFlow() {
           return refuse(PHOTO_ID, "เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น หรือแคปหน้าจอรูปนั้นแล้วเลือกใหม่");
         }
       }
-      const sent = await sendApplication({ values, consents: given, photo: image, keepPhoto: !image && !!draft.savedPhoto, base: submitted?.at ?? "" });
+      const files: Record<string, Awaited<ReturnType<typeof uploadFile>> | { keep: true }> = {};
+      for (const id of FILE_IDS) {
+        const file = draft.docs?.[id];
+        if (!file) {
+          if (draft.savedDocs?.includes(id)) files[id] = { keep: true };
+          continue;
+        }
+        let data;
+        try {
+          data = await readDocument(file);
+        } catch {
+          return refuse(id, "เปิดไฟล์นี้ไม่ได้ ลองเลือกไฟล์อีกครั้ง");
+        }
+        files[id] = await uploadFile(data);
+      }
+      const sent = await sendApplication({ files, values, consents: given, photo: image, keepPhoto: !image && !!draft.savedPhoto, base: submitted?.at ?? "" });
       // อยู่ในชีตแล้ว ไม่ต้องเก็บคำตอบไว้ในเครื่อง
       clearDraft();
       setDraft({ email: draft.email, submitted: { id: sent.id, at: sent.at } });
@@ -247,6 +263,12 @@ export function RegisterFlow() {
       setDraft({ savedPhoto: false });
       return refuse(PHOTO_ID, "ไม่พบรูปเดิม เลือกรูปอีกครั้ง");
     }
+    if (code === "file_missing") {
+      setDraft({ savedDocs: [] });
+      return refuse(FILE_IDS[0], "ไม่พบไฟล์เดิม เลือกไฟล์อีกครั้ง");
+    }
+    if (code === "file_bad") return refuse(FILE_IDS[0], "ไฟล์นี้ใช้ไม่ได้ เลือกไฟล์ PDF, JPG หรือ PNG ขนาดไม่เกิน 10 MB");
+    if (status === 413) return say("ไฟล์ที่แนบใหญ่เกินไป เลือกไฟล์ที่เล็กลงแล้วส่งอีกครั้ง คำตอบยังอยู่ครบ", true);
     if (code === "stale") {
       const now = await getStatus().catch(() => null);
       if (now?.submitted) setDraft({ submitted: { id: now.id, at: now.at } });
@@ -324,11 +346,17 @@ export function RegisterFlow() {
                         {f.heading && <h3 className="form-grid__title">{f.heading}</h3>}
                         <FieldInput
                           field={f}
-                          value={values[f.id] ?? ""}
+                          value={answers[f.id] ?? ""}
                           error={errorOf(f.id)}
                           photo={photo}
                           onChange={(v) => edit(f.id, { values: { ...getDraft().values, [f.id]: v } })}
                           onPhoto={(p) => edit(f.id, { photo: p })}
+                          onFile={(file) => {
+                            const d = getDraft();
+                            const docs = Object.fromEntries(Object.entries(d.docs ?? {}).filter(([id]) => id !== f.id));
+                            if (file) edit(f.id, { docs: { ...docs, [f.id]: file } });
+                            else edit(f.id, { docs, savedDocs: d.savedDocs?.filter((id) => id !== f.id) });
+                          }}
                           onBlur={() => touch(f.id)}
                         />
                       </Fragment>
@@ -337,7 +365,7 @@ export function RegisterFlow() {
                 </Section>
               ))}
 
-              <Section index={steps.length} title={REVIEW_TITLE} en="CONFIRM" intro="ดูให้แน่ใจว่าคำตอบด้านบนถูกต้อง แล้วติ๊กข้อที่จำเป็นให้ครบก่อนส่ง">
+              <Section index={steps.length} title={CONSENT_TITLE} en="PRIVACY & PDPA CONSENT" intro="อ่านรายละเอียดการใช้ข้อมูล แล้วยืนยันให้ครบก่อนส่งใบสมัคร">
                 <div className="form-grid">
                   {consents.map((c) => (
                     <div key={c.id} className={`field field--l${errorOf(c.id) ? " has-error" : ""}`}>
@@ -356,14 +384,16 @@ export function RegisterFlow() {
                         />
                         <span>{c.text}{c.optional ? <span className="optional"> (ไม่บังคับ)</span> : <span className="req" aria-hidden="true">*</span>}</span>
                       </label>
+                      {c.id === "privacy" && (
+                        <button className="pdpa-open" type="button" aria-haspopup="dialog" onClick={() => setDialog("pdpa")}>
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 15.5h6" /></svg>
+                          อ่าน{pdpa.title}
+                        </button>
+                      )}
                       <p className="field__error" id={`${c.id}-error`}>{errorOf(c.id)}</p>
                     </div>
                   ))}
                 </div>
-                <details className="privacy">
-                  <summary>เราใช้ข้อมูลของน้องอย่างไร</summary>
-                  <ul>{privacyDetail.map((p) => <li key={p}>{p}</li>)}</ul>
-                </details>
               </Section>
             </fieldset>
 
@@ -371,11 +401,32 @@ export function RegisterFlow() {
               <p className={`save-state${state.bad ? " is-error" : ""}`} aria-live="polite">{state.text}</p>
               {!submitted && <button className="button" type="button" disabled={sending} onClick={saveDraft}>บันทึกร่าง</button>}
               <button className="button button--primary" type="submit" disabled={sending || closed} aria-busy={sending}>
-                {sending ? "กำลังส่ง…" : submitted ? "บันทึกการแก้ไข" : "ส่งใบสมัคร"}
+                {sending ? "กำลังส่ง…" : submitted ? "บันทึกการแก้ไข" : "ตรวจสอบและส่งใบสมัคร"}
               </button>
             </div>
           </form>
         </div>
+      )}
+
+      {dialog === "pdpa" && (
+        <PdpaDialog
+          onClose={() => setDialog(null)}
+          onAccept={() => {
+            touch("privacy");
+            edit("privacy", { consents: { ...getDraft().consents, privacy: true } });
+          }}
+        />
+      )}
+      {dialog === "review" && (
+        <ReviewDialog
+          email={draft.email}
+          values={answers}
+          photoName={photoName}
+          editing={!!submitted}
+          onClose={() => setDialog(null)}
+          onEdit={(i) => document.getElementById(sectionId(i))?.scrollIntoView()}
+          onConfirm={() => void send()}
+        />
       )}
     </>
   );
@@ -410,7 +461,7 @@ function StatusNotice({ locked, closed, rules, note, submitted, retry }: NoticeP
         <strong>ส่งใบสมัครแล้ว</strong> เมื่อ {stampText(submitted.at)} · ยังแก้ไขได้{rules?.closeAt ? `ถึง ${dayText(rules.closeAt)}` : "จนกว่าจะปิดรับสมัคร"} แก้แล้วกด “บันทึกการแก้ไข”
       </Notice>
     );
-  if (note === "not_ready") return <Notice tone="warn"><strong>ตอนนี้ยังไม่เปิดรับใบสมัคร</strong> อ่านโจทย์และกรอกร่างไว้ก่อนได้</Notice>;
+  if (note === "not_ready") return <Notice tone="warn"><strong>ขณะนี้ยังไม่เปิดรับใบสมัคร</strong> สามารถอ่านโจทย์และบันทึกแบบร่างล่วงหน้าได้</Notice>;
   if (note === "offline")
     return (
       <Notice tone="warn" role="alert">

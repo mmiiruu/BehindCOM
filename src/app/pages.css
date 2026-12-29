@@ -822,13 +822,56 @@ select.input option { background: #15132a; }
 .field.has-error .photo { border-color: var(--danger); }
 .photo img { width: 96px; height: 120px; border-radius: 12px; object-fit: cover; }
 .photo p { margin-bottom: 10px; font-weight: 300; overflow-wrap: anywhere; }
+.photo__actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .photo__pick { position: relative; overflow: hidden; }
 .photo__pick:focus-within { outline: 3px solid #fff; outline-offset: 3px; }
 .photo__pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 
-.privacy { margin-top: 18px; color: var(--text-soft); font-size: 15px; font-weight: 300; }
-.privacy summary { color: #fff; font-weight: 400; cursor: pointer; }
-.privacy ul { display: grid; gap: 6px; margin-top: 10px; padding-left: 22px; list-style: disc; }
+.pdpa-open {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 12px 0 0 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold);
+  font: 400 15px / 1.5 var(--font-sans);
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: rgba(242, 218, 172, 0.45);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.pdpa-open:hover { text-decoration-color: currentColor; }
+.pdpa-open:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 4px; }
+.pdpa-open svg { flex: none; width: 20px; height: 20px; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+
+/* กล่อง PDPA และกล่องตรวจสอบใบสมัคร (ApplyDialogs.tsx) */
+.dialog--sheet { max-width: min(760px, calc(100vw - 32px)); max-height: min(860px, calc(100dvh - 32px)); overflow: hidden; }
+.dialog--sheet[open] { display: flex; flex-direction: column; }
+.sheet__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 24px 28px 20px; border-bottom: 1px solid var(--line); }
+.sheet__head h2 { margin-top: 6px; font: 600 22px / 1.4 var(--font-sans); text-wrap: balance; }
+.sheet__close { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin: -6px -10px 0 0; border: 0; border-radius: 12px; background: none; color: var(--text-soft); cursor: pointer; }
+.sheet__close:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+.sheet__close:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.sheet__close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.sheet__body { flex: 1; min-height: 0; padding: 24px 28px; overflow-y: auto; overscroll-behavior: contain; color: var(--text-soft); font-weight: 300; }
+.sheet__body:focus-visible { outline: 2px solid var(--lilac); outline-offset: -2px; }
+.sheet__body > p { line-height: 1.8; }
+.sheet__body > p + p { margin-top: 18px; }
+.dialog--sheet .dialog__actions { padding: 16px 28px 20px; border-top: 1px solid var(--line); }
+
+.review { padding-top: 22px; }
+.review + .review { margin-top: 24px; border-top: 1px solid var(--line); }
+.review__head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.review__head h3 { color: #fff; font: 500 17px / 1.45 var(--font-sans); }
+.review__head button { flex: none; padding: 6px 0; border: 0; background: none; color: var(--lilac); font-size: 14.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.review__head button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 4px; }
+.review dl { display: grid; gap: 14px; margin-top: 12px; }
+.review dt { color: var(--muted); font-size: 14px; }
+.review dd { margin-top: 2px; color: #fff; white-space: pre-wrap; overflow-wrap: anywhere; }
+.review--short dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; }
 
 /* ==========================================================================
    Profile
@@ -901,6 +944,12 @@ select.input option { background: #15132a; }
 .phase-list .is-done::before { background: rgba(185, 165, 255, 0.5); }
 .phase-list .is-current i { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(242, 218, 172, 0.15), 0 0 16px rgba(242, 218, 172, 0.45); }
 .phase-list .is-current b { color: var(--gold); }
+
+.openchat { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 18px 26px; margin-top: 18px; }
+.openchat__qr { width: 176px; height: 176px; border-radius: 14px; }
+.openchat__name { font: 500 18px / 1.45 var(--font-sans); }
+.openchat__text { margin-top: 6px; color: var(--text-soft); font-size: 15px; font-weight: 300; }
+.openchat .actions { margin-top: 16px; }
 
 .summary {
   display: grid;
@@ -1112,6 +1161,14 @@ select.input option { background: #15132a; }
 
   .profile-grid { grid-template-columns: 1fr; }
   .profile-head .avatar { width: 68px; height: 68px; font-size: 28px; }
+  .openchat { grid-template-columns: minmax(0, 1fr); }
+  .openchat__qr { order: 1; justify-self: center; }
+  .sheet__head { padding: 18px 20px 16px; }
+  .sheet__head h2 { font-size: 19px; }
+  .sheet__body { padding: 18px 20px; }
+  .dialog--sheet .dialog__actions { padding: 14px 20px 16px; }
+  .dialog--sheet .dialog__actions .button { flex: 1; padding: 0 14px; }
+  .review--short dl { grid-template-columns: minmax(0, 1fr); }
   .summary { grid-template-columns: 1fr; gap: 2px; }
   .summary dd { margin-bottom: 10px; }
 

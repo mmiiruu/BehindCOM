@@ -61,7 +61,7 @@ export function AnswerEditor({ applicant, onClose, onSaved }: Props) {
         <section className="card" key={s.title}>
           <h2 className="card__title">{s.nav ?? s.title}</h2>
           <div className="form-grid">
-            {s.fields.filter((f) => f.type !== "photo" && isVisible(f, values)).map((f) => (
+            {s.fields.filter((f) => f.type !== "photo" && f.type !== "file" && isVisible(f, values)).map((f) => (
               <label key={f.id} className={`field field--${f.type === "textarea" ? "l" : "m"}${errors[f.id] ? " has-error" : ""}`}>
                 <span className="field__label">{f.label}</span>
                 {input(f)}

@@ -1,3 +1,20 @@
+export async function readDocument(file: File): Promise<string> {
+  if (file.type !== "application/pdf") {
+    const url = URL.createObjectURL(file);
+    try {
+      return await shrinkPhoto(url, 2000);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  return new Promise((ok, fail) => {
+    const reader = new FileReader();
+    reader.onload = () => ok(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => fail(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
 /**
  * ย่อรูปในเครื่องก่อนส่ง: ด้านยาวไม่เกิน 1200px เป็น JPEG
  * ส่งได้เร็วบนเน็ตมือถือ ไม่ติดขนาดที่ Vercel รับได้ และข้อมูลตำแหน่ง (GPS) ในรูปหายไปด้วย

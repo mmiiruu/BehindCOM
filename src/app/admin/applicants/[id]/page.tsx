@@ -89,7 +89,7 @@ const isLong = (f: Field) => f.type === "textarea" || f.type === "youtube" || /C
 
 /** คำตอบสั้นวางเป็นสองคอลัมน์ คำตอบยาวเต็มความกว้าง */
 function Answers({ fields, values }: { fields: Field[]; values: Record<string, string> }) {
-  const shown = fields.filter((f) => f.type !== "photo" && isVisible(f, values));
+  const shown = fields.filter((f) => f.type !== "photo" && f.type !== "file" && isVisible(f, values));
   return [false, true].map((long) => {
     const group = shown.filter((f) => isLong(f) === long);
     return (
@@ -100,6 +100,29 @@ function Answers({ fields, values }: { fields: Field[]; values: Record<string, s
       )
     );
   });
+}
+
+function Files({ fields, applicant, canOpen }: { fields: Field[]; applicant: ApplicantRecord; canOpen: boolean }) {
+  const files = fields.filter((f) => f.type === "file");
+  if (!files.length) return null;
+  return (
+    <dl className="qa">
+      {files.map((f) => (
+        <Fragment key={f.id}>
+          <dt>{f.label}</dt>
+          <dd>
+            {!applicant.files?.includes(f.id) ? (
+              <span className="adm-none">ยังไม่ได้แนบ</span>
+            ) : canOpen ? (
+              <a href={`/api/admin/applicants/${encodeURIComponent(applicant.id)}/files/${f.id}`} target="_blank" rel="noopener noreferrer">เปิดไฟล์</a>
+            ) : (
+              "แนบแล้ว (เปิดได้เฉพาะผู้ดูแลระบบ)"
+            )}
+          </dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
 }
 
 function Answer({ f, values }: { f: Field; values: Record<string, string> }) {
@@ -181,6 +204,7 @@ function Detail({ applicant, query }: { applicant: ApplicantRecord; query: strin
                   </a>
                 )}
                 <Answers fields={s.fields} values={applicant.values} />
+                <Files fields={s.fields} applicant={applicant} canOpen={canEdit} />
               </section>
             ))}
             <section>

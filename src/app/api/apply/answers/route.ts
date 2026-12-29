@@ -11,8 +11,8 @@ export async function GET(req: NextRequest) {
   if (!user) return json({ error: "signed_out" }, 401);
   if (!sheetReady()) return json({ error: "unavailable" }, 503);
   try {
-    const { id, updatedAt, values, consents, photoUrl } = toRecord(await savedAnswers(user));
-    return json({ id, at: updatedAt, values, consents, hasPhoto: Boolean(photoUrl) });
+    const { id, updatedAt, values, consents, photoUrl, files } = toRecord(await savedAnswers(user));
+    return json({ id, at: updatedAt, values, consents, hasPhoto: Boolean(photoUrl), files });
   } catch (e) {
     if (e instanceof SheetError && ["not_found", "closed", "locked"].includes(e.code)) return json({ error: e.code }, 409);
     console.error("apply answers", e);

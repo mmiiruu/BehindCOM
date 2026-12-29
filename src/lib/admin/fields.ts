@@ -1,7 +1,8 @@
 import { display, isVisible, MONTHS, steps, validate, type Field, type Values } from "@/form";
 
 export const allFields = steps.flatMap((s) => s.fields);
-export const answerFields = allFields.filter((f) => f.type !== "photo");
+export const answerFields = allFields.filter((f) => f.type !== "photo" && f.type !== "file");
+export const fileFields = allFields.filter((f) => f.type === "file");
 export const photoField = allFields.find((f) => f.type === "photo");
 export const provinceOptions = allFields.find((f) => f.id === "province")?.options ?? [];
 

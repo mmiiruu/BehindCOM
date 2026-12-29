@@ -7,6 +7,9 @@
 const MAIN_TAB = 'ใบสมัคร';
 const HEALTH_TAB = 'สุขภาพ';
 const FOLDER_NAME = 'รูปผู้สมัคร หลังจอ Comsci';
+const DOC_FOLDER_NAME = 'เอกสารผู้สมัคร หลังจอ Comsci';
+const UPLOAD_FOLDER = 'กำลังอัปโหลด';
+const MAX_DOC_BYTES = 10 * 1024 * 1024;
 const TZ = 'Asia/Bangkok';
 const ID_PREFIX = 'LJ';
 const MAIN_BASE = ['เลขที่', 'อีเมล', 'ชื่อบัญชี Google', 'ส่งครั้งแรก', 'แก้ไขล่าสุด'];
@@ -48,6 +51,7 @@ function setup() {
   tab_(book, LOG_TAB, LOG_BASE);
   protectTabs_(book);
   folder_();
+  docFolder_();
   Logger.log('APPS_SCRIPT_SECRET = ' + props.getProperty('SECRET'));
 }
 
@@ -63,6 +67,7 @@ function doPost(e) {
     if (!secret || req.secret !== secret) res = { ok: false, error: 'forbidden' };
     else if (req.action === 'status') res = status_(String(req.email));
     else if (req.action === 'submit') res = submit_(req);
+    else if (req.action === 'upload') res = upload_(req);
     else if (req.action === 'answers') res = answers_(req);
     else if (req.action === 'confirm') res = confirm_(req);
     else if (req.action === 'login') res = login_(req);
@@ -106,6 +111,8 @@ function submit_(req) {
     if (existed && !editable_(before, settings)) fail_('locked');
     if (existed && 'base' in req && req.base !== before['แก้ไขล่าสุด']) fail_('stale');
     if (req.keepPhoto && !req.photo && !before[req.keepPhoto]) fail_('photo_missing');
+    (req.files || []).forEach(function (f) { if (f.keep && !before[f.label]) fail_('file_missing'); });
+    (req.files || []).forEach(function (f) { if (f.upload) joinParts_(req.email, f); });
     let id;
     let first;
     if (existed) {
@@ -120,6 +127,7 @@ function submit_(req) {
     const record = { 'เลขที่': id, 'อีเมล': req.email, 'ชื่อบัญชี Google': req.name || '', 'ส่งครั้งแรก': first, 'แก้ไขล่าสุด': now };
     req.fields.filter(function (f) { return !f.sensitive; }).forEach(function (f) { record[f.label] = f.value; });
     if (req.photo) record[req.photo.label] = savePhoto_(id, req.photo.data);
+    (req.files || []).forEach(function (f) { if (!f.keep) record[f.label] = f.data ? saveDoc_(id, f) : ''; });
     req.consents.forEach(function (c) { record[c.label] = c.given ? 'ใช่' : 'ไม่'; });
     writeRow_(main, row, record);
 
@@ -137,7 +145,9 @@ function submit_(req) {
     const changed = Object.keys(record).filter(function (k) { return MAIN_BASE.indexOf(k) < 0 && (before[k] || '') !== String(record[k] || ''); }).concat(healthChanged);
     log_({ email: req.email, role: 'applicant' }, existed ? 'ส่งฉบับแก้ไข' : 'ส่งใบสมัคร', id, existed && changed.length ? 'ช่องที่เปลี่ยน: ' + changed.join(', ') : '');
     SpreadsheetApp.flush();
-    return { ok: true, id: id, at: now, updated: existed };
+    (req.files || []).forEach(function (f) { if (!f.keep && !f.data) clearDoc_(id, f.key); });
+    (req.files || []).forEach(function (f) { if (f.upload) clearParts_(req.email); });
+    return { ok: true, id: id, at: now, updated: existed, files: true };
   } finally {
     lock.releaseLock();
   }
@@ -225,16 +235,24 @@ function nextId_() {
 }
 
 function folder_() {
+  return ownFolder_('FOLDER_ID', FOLDER_NAME);
+}
+
+function docFolder_() {
+  return ownFolder_('DOC_FOLDER_ID', DOC_FOLDER_NAME);
+}
+
+function ownFolder_(key, name) {
   const props = PropertiesService.getScriptProperties();
-  const id = props.getProperty('FOLDER_ID');
+  const id = props.getProperty(key);
   if (id) {
     try {
       const f = DriveApp.getFolderById(id);
       if (!f.isTrashed()) return f;
     } catch (err) {}
   }
-  const f = DriveApp.createFolder(FOLDER_NAME);
-  props.setProperty('FOLDER_ID', f.getId());
+  const f = DriveApp.createFolder(name);
+  props.setProperty(key, f.getId());
   return f;
 }
 
@@ -440,6 +458,7 @@ const ADMIN_ACTIONS = {
   'admin.list': { roles: STAFF, run: adminList_ },
   'admin.get': { roles: STAFF, run: adminGet_ },
   'admin.history': { roles: STAFF, run: adminHistory_ },
+  'admin.file': { roles: ['admin'], run: adminFile_ },
   'admin.photo': { roles: STAFF, run: adminPhoto_ },
   'admin.review': { roles: ['selector', 'admin'], write: true, run: adminReview_ },
   'admin.status': { roles: ['admin'], write: true, run: adminStatus_ },
@@ -705,17 +724,26 @@ function adminDelete_(req, actor) {
     files.next().moveTo(deletedFolder_());
     photos++;
   }
+  const docs = docFolder_().getFoldersByName(id);
+  let papers = 0;
+  while (docs.hasNext()) {
+    docs.next().moveTo(deletedIn_(docFolder_()));
+    papers++;
+  }
   const health = tab_(healthBook_(book), HEALTH_TAB, HEALTH_BASE);
   const healthRow = findBy_(health, 'เลขที่', id);
   if (healthRow) archive_(health, tab_(healthBook_(book), HEALTH_DELETED_TAB, HEALTH_BASE), healthRow, extra);
   archive_(sheet, tab_(book, DELETED_TAB, MAIN_BASE), row, extra);
-  log_(actor, 'ลบใบสมัคร', id, 'ย้ายไปแท็บ "' + DELETED_TAB + '"' + (photos ? ' พร้อมรูปถ่าย' : ''));
+  log_(actor, 'ลบใบสมัคร', id, 'ย้ายไปแท็บ "' + DELETED_TAB + '"' + (photos ? ' พร้อมรูปถ่าย' : '') + (papers ? ' พร้อมเอกสาร' : ''));
   rerank_(sheet, waiting_(sheet), actor, id);
   return {};
 }
 
 function deletedFolder_() {
-  const parent = folder_();
+  return deletedIn_(folder_());
+}
+
+function deletedIn_(parent) {
   const found = parent.getFoldersByName(DELETED_FOLDER);
   return found.hasNext() ? found.next() : parent.createFolder(DELETED_FOLDER);
 }
@@ -791,4 +819,86 @@ function onEdit(e) {
   if ([MAIN_TAB, HEALTH_TAB, USERS_TAB, DELETED_TAB, HEALTH_DELETED_TAB].indexOf(name) < 0) return;
   const id = e.range.getRow() > 1 ? sheet.getRange(e.range.getRow(), 1).getDisplayValue() : '';
   log_({ email: (e.user && e.user.getEmail()) || 'เจ้าของชีต', role: 'แก้ในชีต' }, 'แก้ในชีตโดยตรง', id, 'แท็บ ' + name + ' ช่อง ' + e.range.getA1Notation());
+}
+
+function docFiles_(id, key) {
+  const out = [];
+  const folders = docFolder_().getFoldersByName(id);
+  while (folders.hasNext()) {
+    const folder = folders.next();
+    ['pdf', 'jpg'].forEach(function (ext) {
+      const files = folder.getFilesByName(key + '.' + ext);
+      while (files.hasNext()) out.push({ file: files.next(), ext: ext });
+    });
+  }
+  return out;
+}
+
+function uploadFolder_() {
+  const found = docFolder_().getFoldersByName(UPLOAD_FOLDER);
+  return found.hasNext() ? found.next() : docFolder_().createFolder(UPLOAD_FOLDER);
+}
+
+/** ไฟล์ใหญ่ส่งมาทีละส่วน เก็บเป็นไฟล์พักไว้จนกว่าจะส่งใบสมัคร */
+function upload_(req) {
+  const email = String(req.email);
+  locked_(function () {
+    const main = main_();
+    const settings = settings_();
+    if (!isOpen_(settings)) fail_('closed');
+    const row = findRow_(main, email);
+    if (row && !editable_(readRow_(main, row), settings)) fail_('locked');
+    if (req.index === 0) clearParts_(email);
+    uploadFolder_().createFile(Utilities.newBlob(String(req.data), 'text/plain', partName_(email, req.upload, req.index)));
+  });
+  return { ok: true };
+}
+
+function partName_(email, upload, index) {
+  return email + ' ' + upload + ' ' + index;
+}
+
+function joinParts_(email, f) {
+  const folder = uploadFolder_();
+  let data = '';
+  for (let i = 0; i < f.upload.parts; i++) {
+    const found = folder.getFilesByName(partName_(email, f.upload.id, i));
+    if (!found.hasNext()) fail_('file_missing');
+    data += found.next().getBlob().getDataAsString();
+  }
+  // JVBERi0 คือ %PDF- ในรูป base64
+  if (data.indexOf('JVBERi0') !== 0 || data.length > Math.ceil(MAX_DOC_BYTES / 3) * 4) fail_('file_bad');
+  f.data = data;
+  f.mime = 'application/pdf';
+}
+
+/** ลบส่วนที่พักไว้ของน้องคนนี้ และของคนอื่นที่ค้างเกิน 1 วันเพราะไม่ได้กดส่งต่อ */
+function clearParts_(email) {
+  const files = uploadFolder_().getFiles();
+  const old = Date.now() - 24 * 60 * 60 * 1000;
+  while (files.hasNext()) {
+    const file = files.next();
+    if (file.getName().indexOf(email + ' ') === 0 || file.getDateCreated().getTime() < old) file.setTrashed(true);
+  }
+}
+
+function clearDoc_(id, key) {
+  docFiles_(id, key).forEach(function (d) { d.file.setTrashed(true); });
+}
+
+function saveDoc_(id, f) {
+  const old = docFiles_(id, f.key);
+  const folders = docFolder_().getFoldersByName(id);
+  const folder = folders.hasNext() ? folders.next() : docFolder_().createFolder(id);
+  const ext = f.mime === 'application/pdf' ? 'pdf' : 'jpg';
+  const url = folder.createFile(Utilities.newBlob(Utilities.base64Decode(f.data), f.mime, f.key + '.' + ext)).getUrl();
+  old.forEach(function (d) { d.file.setTrashed(true); });
+  return url;
+}
+
+function adminFile_(req) {
+  const id = String(req.id);
+  needRow_(main_(), id);
+  const found = docFiles_(id, String(req.key))[0] || fail_('no_file');
+  return { data: Utilities.base64Encode(found.file.getBlob().getBytes()), ext: found.ext };
 }

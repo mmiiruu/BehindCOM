@@ -1,5 +1,5 @@
 import { consents } from "@/form";
-import { answerFields, columnOf, fromStored, photoField } from "./fields";
+import { answerFields, columnOf, fileFields, fromStored, photoField } from "./fields";
 import type { ApplicantQuery, ApplicantRecord, ApplicationStatus, Confirmation, DashboardStats, Duplicate } from "./types";
 
 export type Row = Record<string, string>;
@@ -41,6 +41,7 @@ export function toRecord(row: Row): ApplicantRecord {
     reviewerNotes: row[COL.notes] ?? "",
     values: Object.fromEntries(answerFields.filter((f) => columnOf(f) in row).map((f) => [f.id, fromStored(f, row[columnOf(f)])])),
     photoUrl: hasPhoto ? `/api/admin/applicants/${encodeURIComponent(id)}/photo` : undefined,
+    files: fileFields.filter((f) => row[columnOf(f)]).map((f) => f.id),
     consents: Object.fromEntries(consents.map((c) => [c.id, row[c.short] === "ใช่"])),
     waitlistRank: numberOrNull(row[COL.rank]),
     confirmation: ANSWER[row[COL.answer]] ?? "",

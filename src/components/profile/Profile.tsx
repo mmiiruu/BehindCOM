@@ -7,6 +7,7 @@ import { ApplyLink } from "@/components/ApplyLink";
 import { Avatar } from "@/components/Avatar";
 import { ask, toast } from "@/components/Feedback";
 import { Notice } from "@/components/Notice";
+import { OpenChat } from "@/components/profile/OpenChat";
 import { getDraft, serverDraft, subscribe, unsent } from "@/components/register/draft";
 import { camp } from "@/content";
 import { steps, validate, type Values } from "@/form";
@@ -99,6 +100,7 @@ export function Profile() {
               <div className="actions"><button className="button" type="button" onClick={() => setRound(round + 1)}>ลองอีกครั้ง</button></div>
             </section>
           )}
+          {status?.submitted && beforeAnswer(status.result) && <OpenChat />}
           {status && (status.submitted || values) && <Summary status={status} values={values} />}
         </div>
         <Phases />
@@ -106,6 +108,9 @@ export function Profile() {
     </>
   );
 }
+
+const beforeAnswer = (result: ApplyResult | null) =>
+  !result || result.status === "pending" || result.status === "waitlist" || (result.status === "accepted" && result.answer === "");
 
 type Card = { chip: string; tone: "muted" | "info" | "success" | "warn" | "danger"; title: string; text: ReactNode[]; actions?: ReactNode };
 

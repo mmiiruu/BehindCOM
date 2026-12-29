@@ -2,6 +2,7 @@
 
 import { useState, type DragEvent, type FocusEvent } from "react";
 import { MONTHS, type Field } from "@/form";
+import { MAX_FILE_BYTES } from "@/lib/upload";
 import type { Photo } from "./draft";
 
 // ม.3–ม.5 ปีการศึกษานี้ เผื่อน้องที่เรียนเร็วหรือช้า
@@ -16,10 +17,12 @@ type Props = {
   photo?: Photo;
   onChange: (value: string) => void;
   onPhoto: (photo?: Photo) => void;
+  onFile: (file?: File) => void;
   onBlur: () => void;
 };
 
-export function FieldInput({ field: f, value, error, photo, onChange, onPhoto, onBlur }: Props) {
+export function FieldInput({ field: f, value, error, photo, onChange, onPhoto, onFile, onBlur }: Props) {
+  if (f.type === "file") return <DocumentInput field={f} name={value} error={error} onFile={onFile} />;
   const errorId = `${f.id}-error`;
   const describedBy = [f.help && `${f.id}-help`, f.hint && `${f.id}-hint`, error && errorId].filter(Boolean).join(" ") || undefined;
   const cls = `field field--${f.half ? "m" : "l"}${error ? " has-error" : ""}`;
@@ -163,6 +166,59 @@ function PhotoInput({ field: f, error, photo, onPhoto }: Pick<Props, "field" | "
         </div>
       </div>
       {f.hint && <p className="field__hint">{f.hint}</p>}
+      <p className="field__error" id={`${f.id}-error`}>{message}</p>
+    </div>
+  );
+}
+
+function DocumentInput({ field: f, name, error, onFile }: Pick<Props, "field" | "error" | "onFile"> & { name: string }) {
+  const [problem, setProblem] = useState("");
+  const [over, setOver] = useState(false);
+  const message = problem || error;
+
+  const take = (file?: File) => {
+    setOver(false);
+    if (!file) return;
+    if (!/^(application\/pdf|image\/(jpeg|png|webp))$/.test(file.type)) return setProblem("ไฟล์นี้ใช้ไม่ได้ เลือกไฟล์ PDF, JPG หรือ PNG");
+    if (file.size > MAX_FILE_BYTES) return setProblem("ไฟล์ใหญ่เกิน 10 MB ลองย่อไฟล์หรือเลือกไฟล์อื่น");
+    setProblem("");
+    onFile(file);
+  };
+
+  return (
+    <div className={`field field--l${message ? " has-error" : ""}`}>
+      <label className="field__label" htmlFor={f.id}>
+        {f.label}
+        {!f.optional && <span className="req" aria-hidden="true">*</span>}
+      </label>
+      {f.help && <p className="field__help" id={`${f.id}-help`}>{f.help}</p>}
+      <div
+        className="photo"
+        data-over={over}
+        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); take(e.dataTransfer.files[0]); }}
+      >
+        <div>
+          {name && <p aria-live="polite">{name}</p>}
+          <div className="photo__actions">
+            <span className="photo__pick button button--small">
+              {name ? "เปลี่ยนไฟล์" : "เพิ่มไฟล์"}
+              <input
+                id={f.id}
+                type="file"
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+                aria-invalid={!!message}
+                aria-describedby={[f.help && `${f.id}-help`, f.hint && `${f.id}-hint`, `${f.id}-error`].filter(Boolean).join(" ")}
+                aria-required={!f.optional}
+                onChange={(e) => { take(e.target.files?.[0]); e.target.value = ""; }}
+              />
+            </span>
+            {name && <button className="button button--quiet button--small" type="button" onClick={() => { setProblem(""); onFile(); }}>เอาไฟล์ออก</button>}
+          </div>
+        </div>
+      </div>
+      {f.hint && <p className="field__hint" id={`${f.id}-hint`}>{f.hint}</p>}
       <p className="field__error" id={`${f.id}-error`}>{message}</p>
     </div>
   );

@@ -74,6 +74,14 @@ export const camp = {
   phases,
   tracks,
 
+  openChat: {
+    title: "กลุ่ม LINE OPEN CHAT (ติดต่อ & สอบถาม) - ช่วงรับสมัคร / ก่อนยืนยันสิทธิ์",
+    name: "LhangJor Comsci [ติดต่อ & สอบถาม]",
+    text: "โปรดสแกน QR Code หรือแตะปุ่มด้านล่างเพื่อเข้าร่วมโอเพ่นแชทสำหรับติดตามประกาศสำคัญ แจ้งข่าวสารการคัดเลือก และติดต่อสอบถามพี่ๆ ทีมงานค่ายได้โดยตรง",
+    url: "https://line.me/ti/g2/XyZuIuyhi7MZCTRBDKj2rPltdvf3zw2O3MjZnQ?utm_source=invitation&utm_medium=QR_code&utm_campaign=default",
+    qr: "/images/openchat-qr.svg",
+  },
+
   organizer: ["ชุมนุมนิสิตภาควิชาวิทยาการคอมพิวเตอร์", "มหาวิทยาลัยเกษตรศาสตร์"],
 
   // TODO: เปลี่ยนเป็นโลโก้ผู้สนับสนุนจริง

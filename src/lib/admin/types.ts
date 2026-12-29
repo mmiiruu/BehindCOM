@@ -43,6 +43,7 @@ export type ApplicantRecord = {
   values: Record<string, string>;
   /** ลิงก์รูปถ่ายหน้าตรงจาก Google Drive (ถ้ามี) */
   photoUrl?: string;
+  files?: string[];
   consents: Record<string, boolean>;
   waitlistRank?: number | null;
   confirmation?: Confirmation;
