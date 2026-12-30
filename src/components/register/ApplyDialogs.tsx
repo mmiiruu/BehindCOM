@@ -3,9 +3,9 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { display, isVisible, pdpa, steps, type Values } from "@/form";
 
-type SheetProps = { id: string; kicker: string; title: string; cancel: string; ok: string; onClose: () => void; onOk: () => void; children: ReactNode };
+type SheetProps = { id: string; title: string; cancel: string; ok: string; onClose: () => void; onOk: () => void; children: ReactNode };
 
-function Sheet({ id, kicker, title, cancel, ok, onClose, onOk, children }: SheetProps) {
+function Sheet({ id, title, cancel, ok, onClose, onOk, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
 
@@ -29,7 +29,6 @@ function Sheet({ id, kicker, title, cancel, ok, onClose, onOk, children }: Sheet
     >
       <header className="sheet__head">
         <div>
-          <p className="kicker" lang="en">{kicker}</p>
           <h2 id={id}>{title}</h2>
         </div>
         <button className="sheet__close" type="button" aria-label="ปิด" onClick={() => close("")}>
@@ -47,7 +46,7 @@ function Sheet({ id, kicker, title, cancel, ok, onClose, onOk, children }: Sheet
 
 export function PdpaDialog({ onClose, onAccept }: { onClose: () => void; onAccept: () => void }) {
   return (
-    <Sheet id="pdpa-title" kicker="PDPA Privacy Notice" title={pdpa.title} cancel="ปิดหน้าต่าง" ok="รับทราบและยอมรับ" onClose={onClose} onOk={onAccept}>
+    <Sheet id="pdpa-title" title={pdpa.title} cancel="ปิดหน้าต่าง" ok="รับทราบและยอมรับ" onClose={onClose} onOk={onAccept}>
       {pdpa.paragraphs.map((p) => <p key={p}>{p}</p>)}
     </Sheet>
   );
@@ -67,7 +66,6 @@ export function ReviewDialog({ email, values, photoName, editing, onClose, onEdi
   return (
     <Sheet
       id="review-title"
-      kicker="Application Summary"
       title="ตรวจสอบข้อมูลใบสมัครก่อนยืนยัน"
       cancel="กลับไปแก้ไข"
       ok={editing ? "ยืนยันการแก้ไข" : "ยืนยันการส่งใบสมัคร"}

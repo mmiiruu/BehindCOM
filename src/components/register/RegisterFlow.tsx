@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type CSSProperties } from "react";
 import { toast } from "@/components/Feedback";
 import { Notice } from "@/components/Notice";
 import { CONSENT_TITLE, consents, isVisible, pdpa, problems, steps } from "@/form";
@@ -25,7 +25,25 @@ const PHOTO_ID = steps.flatMap((s) => s.fields).find((f) => f.type === "photo")?
 const ORDER = [...steps.flatMap((s) => s.fields.map((f) => f.id)), ...consents.map((c) => c.id as string)];
 const NAV = [...steps.map((s) => s.nav ?? s.title), CONSENT_TITLE];
 const sectionId = (i: number) => `part-${i + 1}`;
-const number = (i: number) => String(i + 1).padStart(2, "0");
+const LAST = NAV.length - 1;
+/** หน้าที่มีช่องนี้ ช่องยินยอมอยู่หน้าสุดท้าย */
+const stepOf = (id: string) => {
+  const i = steps.findIndex((s) => s.fields.some((f) => f.id === id));
+  return i < 0 ? LAST : i;
+};
+
+/* หน้าปัจจุบันอยู่ใน #part-N ปุ่มย้อนกลับของเบราว์เซอร์และการรีเฟรชจึงอยู่หน้าเดิม */
+const watchHash = (changed: () => void) => {
+  addEventListener("hashchange", changed);
+  return () => removeEventListener("hashchange", changed);
+};
+const stepInUrl = () => {
+  const i = Number(/^#part-(\d+)$/.exec(location.hash)?.[1] ?? 1) - 1;
+  return i >= 0 && i <= LAST ? i : 0;
+};
+const openStep = (i: number) => {
+  location.hash = sectionId(i);
+};
 
 /** สถานะใบสมัครที่ถามจากเซิร์ฟเวอร์ rules ว่าง = ถามไม่ได้หรือทีมงานยังไม่เปิดระบบ */
 type View = { phase: "loading" | "failed" | "ready"; rules?: ApplyRules; note?: "offline" | "not_ready" };
@@ -44,10 +62,14 @@ export function RegisterFlow() {
   const [refused, setRefused] = useState<Problems>({});
   const [state, setState] = useState({ text: "", bad: false });
   const [sending, setSending] = useState(false);
-  const [current, setCurrent] = useState(0);
+  const current = useSyncExternalStore(watchHash, stepInUrl, () => 0);
   const [round, setRound] = useState(0);
   const [dialog, setDialog] = useState<"pdpa" | "review" | null>(null);
   const form = useRef<HTMLFormElement>(null);
+  const nav = useRef<HTMLElement>(null);
+  /** หน้าที่เลื่อนไปให้แล้ว และช่องที่ต้องโฟกัสหลังเปลี่ยนหน้า */
+  const shown = useRef(current);
+  const target = useRef("");
 
   useEffect(() => {
     let live = true;
@@ -146,18 +168,36 @@ export function RegisterFlow() {
   const doneCount = required.filter((id) => !found[id]).length;
   const left = [...steps.map((s) => s.fields.map((f) => f.id)), consents.map((c) => c.id as string)].map((ids) => ids.filter((id) => found[id] || refused[id]).length);
 
-  // ส่วนที่อยู่บนจอ เน้นในรายการด้านซ้าย
+  /** พาไปช่องที่ต้องแก้ ถ้าไม่ได้ระบุช่องก็ไปหัวข้อของหน้า */
+  const reveal = () => {
+    const id = target.current;
+    target.current = "";
+    const strip = nav.current;
+    const link = strip?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (strip && link) strip.scrollLeft = link.offsetLeft - (strip.clientWidth - link.offsetWidth) / 2;
+    const el = id && form.current?.querySelector<HTMLElement>(`[id="${id}"]`);
+    if (!el) {
+      form.current?.closest(".register")?.scrollIntoView({ block: "start", behavior: "instant" });
+      form.current?.querySelector<HTMLElement>(".form-section:not([hidden]) h2")?.focus({ preventScroll: true });
+      return;
+    }
+    const input = el.matches("fieldset") ? el.querySelector<HTMLElement>("input, select") : el;
+    (el.closest(".field") ?? el).scrollIntoView({ block: "center" });
+    setTimeout(() => input?.focus({ preventScroll: true }), 350);
+  };
+
   useEffect(() => {
-    if (!showForm) return;
-    const spy = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) if (e.isIntersecting) setCurrent(Number(e.target.id.slice(5)) - 1);
-      },
-      { rootMargin: "-35% 0px -60% 0px" },
-    );
-    form.current?.querySelectorAll(".form-section").forEach((s) => spy.observe(s));
-    return () => spy.disconnect();
-  }, [showForm]);
+    if (shown.current === current) return;
+    shown.current = current;
+    reveal();
+  }, [current]);
+
+  /** เปลี่ยนหน้าได้เสมอ ไม่ต้องกรอกให้ครบก่อน ตรวจความครบถ้วนตอนกดส่งเท่านั้น */
+  const go = (step: number, field = "") => {
+    target.current = field;
+    if (step === current) reveal();
+    else openStep(step);
+  };
 
   useEffect(() => {
     if (!sending) return;
@@ -185,14 +225,7 @@ export function RegisterFlow() {
     else say("เบราว์เซอร์นี้เก็บร่างไม่ได้ อย่าปิดหรือรีเฟรชหน้านี้ก่อนส่ง", true);
   };
 
-  /** เลื่อนไปช่องที่ต้องแก้ แล้วโฟกัสให้พิมพ์ต่อได้เลย */
-  const show = (id: string) => {
-    const el = form.current?.querySelector<HTMLElement>(`[id="${id}"]`);
-    if (!el) return;
-    const input = el.matches("fieldset") ? el.querySelector<HTMLElement>("input, select") : el;
-    (el.closest(".field") ?? el).scrollIntoView({ block: "center" });
-    setTimeout(() => input?.focus({ preventScroll: true }), 350);
-  };
+  const show = (id: string) => go(stepOf(id), id);
   const refuse = (id: string, message: string) => {
     setRefused({ [id]: message });
     say(message, true);
@@ -297,13 +330,6 @@ export function RegisterFlow() {
     <>
       {phase === "ready" && <StatusNotice {...{ locked, closed, rules, note, submitted, retry }} />}
 
-      <ul className="prep" aria-label="สิ่งที่ต้องเตรียม">
-        <li><b>บัญชี Google</b>ใช้บัญชีเดิมตอนดูผล</li>
-        <li><b>เบอร์โทรผู้ปกครอง</b>สำหรับติดต่อเมื่อจำเป็น</li>
-        <li><b>คลิปแนะนำตัว</b>ยาวไม่เกิน 2 นาที บน YouTube</li>
-        <li><b>เวลาทำโจทย์ 5 ข้อ</b>ทำไม่เสร็จ กลับมาทำต่อได้</li>
-      </ul>
-
       {phase === "loading" && <div className="loading" role="status">กำลังโหลดใบสมัคร…</div>}
       {phase === "failed" && (
         <Notice tone="danger" role="alert">
@@ -316,12 +342,13 @@ export function RegisterFlow() {
         <div className="register">
           <aside className="register__nav" aria-label="ส่วนของใบสมัคร">
             <div className="progress" aria-hidden="true"><span style={{ "--p": `${Math.round((doneCount / required.length) * 100)}%` } as CSSProperties} /></div>
-            <p className="progress-text">กรอกแล้ว {doneCount} จาก {required.length} ข้อที่จำเป็น</p>
-            <nav className="steps-nav" aria-label="ไปยังส่วนต่างๆ">
+            <p className="progress-text">หน้า {current + 1} จาก {NAV.length} · กรอกแล้ว {doneCount} จาก {required.length} ข้อที่จำเป็น</p>
+            <nav className="steps-nav" ref={nav} aria-label="ไปยังส่วนต่างๆ">
               {NAV.map((title, i) => (
                 <a
                   key={title}
                   href={`#${sectionId(i)}`}
+                  aria-current={i === current ? "step" : undefined}
                   className={[!left[i] && "is-done", attempted && left[i] && "has-error", i === current && "is-current"].filter(Boolean).join(" ")}
                 >
                   <span className="n">{i + 1}</span>
@@ -329,13 +356,12 @@ export function RegisterFlow() {
                 </a>
               ))}
             </nav>
-            <p className="save-state">คำตอบโจทย์เก็บไว้ในเครื่องนี้ กลับมาทำต่อได้ แต่ข้อมูลส่วนตัวจะหายเมื่อปิดแท็บ ถ้าใช้เครื่องร่วมกับคนอื่น อย่าลืมออกจากระบบ</p>
           </aside>
 
           <form className="register__form" ref={form} noValidate onSubmit={submit}>
             <fieldset disabled={sending}>
               {steps.map((s, i) => (
-                <Section key={s.title} index={i} title={s.title} en={s.en} intro={s.intro}>
+                <Section key={s.title} index={i} hidden={i !== current} title={s.title} intro={s.intro}>
                   {s.blocks && <Blocks blocks={s.blocks} />}
                   {draft.savedPhoto && !photo && s.fields.some((f) => f.type === "photo") && (
                     <Notice>มีรูปเดิมที่ส่งไว้แล้ว ถ้าไม่เปลี่ยนรูป ไม่ต้องเลือกใหม่</Notice>
@@ -365,7 +391,7 @@ export function RegisterFlow() {
                 </Section>
               ))}
 
-              <Section index={steps.length} title={CONSENT_TITLE} en="PRIVACY & PDPA CONSENT" intro="อ่านรายละเอียดการใช้ข้อมูล แล้วยืนยันให้ครบก่อนส่งใบสมัคร">
+              <Section index={LAST} hidden={current !== LAST} title={CONSENT_TITLE} intro="อ่านรายละเอียดการใช้ข้อมูล แล้วยืนยันให้ครบก่อนส่งใบสมัคร">
                 <div className="form-grid">
                   {consents.map((c) => (
                     <div key={c.id} className={`field field--l${errorOf(c.id) ? " has-error" : ""}`}>
@@ -399,12 +425,18 @@ export function RegisterFlow() {
 
             <div className="form-actions">
               <p className={`save-state${state.bad ? " is-error" : ""}`} aria-live="polite">{state.text}</p>
-              {!submitted && <button className="button" type="button" disabled={sending} onClick={saveDraft}>บันทึกร่าง</button>}
-              <button className="button button--primary" type="submit" disabled={sending || closed} aria-busy={sending}>
-                {sending ? "กำลังส่ง…" : submitted ? "บันทึกการแก้ไข" : "ตรวจสอบและส่งใบสมัคร"}
-              </button>
+              {!submitted && <button className="button button--quiet" type="button" disabled={sending} onClick={saveDraft}>บันทึกร่าง</button>}
+              {current > 0 && <button className="button" type="button" disabled={sending} onClick={() => go(current - 1)}>ก่อนหน้า</button>}
+              {/* ใบที่ส่งแล้วบันทึกการแก้ไขได้จากทุกหน้า */}
+              {(submitted || current === LAST) && (
+                <button key="send" className={`button${current === LAST ? " button--primary" : ""}`} type="submit" disabled={sending || closed} aria-busy={sending}>
+                  {sending ? "กำลังส่ง…" : submitted ? "บันทึกการแก้ไข" : "ตรวจสอบและส่งใบสมัคร"}
+                </button>
+              )}
+              {current < LAST && <button key="next" className="button button--primary" type="button" disabled={sending} onClick={() => go(current + 1)}>ถัดไป</button>}
             </div>
           </form>
+          <p className="register__keep">คำตอบโจทย์เก็บไว้ในเครื่องนี้ กลับมาทำต่อได้ แต่ข้อมูลส่วนตัวจะหายเมื่อปิดแท็บ ถ้าใช้เครื่องร่วมกับคนอื่น อย่าลืมออกจากระบบ</p>
         </div>
       )}
 
@@ -424,7 +456,7 @@ export function RegisterFlow() {
           photoName={photoName}
           editing={!!submitted}
           onClose={() => setDialog(null)}
-          onEdit={(i) => document.getElementById(sectionId(i))?.scrollIntoView()}
+          onEdit={(i) => go(i)}
           onConfirm={() => void send()}
         />
       )}
@@ -432,14 +464,12 @@ export function RegisterFlow() {
   );
 }
 
-function Section({ index, title, en, intro, children }: { index: number; title: string; en?: string; intro: string; children: ReactNode }) {
+function Section({ index, hidden, title, intro, children }: { index: number; hidden: boolean; title: string; intro: string; children: ReactNode }) {
   const id = sectionId(index);
   return (
-    <section className="card form-section" id={id} aria-labelledby={`${id}-title`}>
+    <section className="card form-section" id={id} hidden={hidden} aria-labelledby={`${id}-title`}>
       <div className="form-section__head">
-        <span className="form-section__num">{number(index)}</span>
-        <h2 id={`${id}-title`}>{title}</h2>
-        {en && <span className="form-section__en" lang="en">{en}</span>}
+        <h2 id={`${id}-title`} tabIndex={-1}>{title}</h2>
       </div>
       <p className="form-section__intro">{intro}</p>
       {children}

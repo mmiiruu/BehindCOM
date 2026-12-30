@@ -193,7 +193,7 @@ function DocumentInput({ field: f, name, error, onFile }: Pick<Props, "field" | 
       </label>
       {f.help && <p className="field__help" id={`${f.id}-help`}>{f.help}</p>}
       <div
-        className="photo"
+        className="photo photo--doc"
         data-over={over}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }}
         onDragLeave={() => setOver(false)}

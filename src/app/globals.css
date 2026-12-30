@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lhangjor: ตัวแปร รีเซ็ต และชิ้นส่วนที่ใช้ทุกหน้า (แถบด้านซ้าย ดาว รูปโปรไฟล์)
+   Lhangjor: ตัวแปร รีเซ็ต และชิ้นส่วนที่ใช้ทุกหน้า (แถบด้านซ้าย รูปโปรไฟล์)
    หน้าแรกอยู่ใน home.css หน้าอื่นอยู่ใน pages.css หลังบ้านเพิ่มจาก admin.css
    ขนาดบนจอใหญ่เขียนเป็นพิกเซลของ Figma (กว้าง 1920) ผ่าน --u สัดส่วนจึงเท่าแบบทุกความกว้าง
    ========================================================================== */
@@ -29,8 +29,7 @@
   --font-round: var(--font-prompt), var(--font-kanit), system-ui, sans-serif;
   --font-mono: var(--font-plex), ui-monospace, monospace;
 
-  /* 50 design px, but never so thin that the pager buttons get hard to hit */
-  --sidebar-w: max(calc(50 * var(--u)), 36px);
+  --sidebar-w: 104px;
 }
 
 /* Don't keep growing on very large screens */
@@ -92,27 +91,6 @@ ul { list-style: none; }
    Shared pieces
    ========================================================================== */
 
-/* 4-point sparkles */
-.sparkle {
-  position: absolute;
-  width: calc(var(--s, 82) * var(--u));
-  height: calc(var(--s, 82) * var(--u));
-  fill: currentColor;
-  pointer-events: none;
-}
-.sparkle--gold  { color: rgba(242, 218, 172, 0.75); }
-.sparkle--faint { color: rgba(242, 218, 172, 0.19); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .sparkle { animation: twinkle 4.5s ease-in-out infinite; }
-  .sparkle:nth-of-type(2n) { animation-delay: -2s; }
-}
-
-@keyframes twinkle {
-  0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
-  50%      { opacity: 0.65; transform: scale(0.86) rotate(8deg); }
-}
-
 /* ==========================================================================
    Sidebar
    ========================================================================== */
@@ -126,9 +104,8 @@ ul { list-style: none; }
   z-index: 50;
   inset: 0 auto 0 0;
   width: var(--sidebar-w);
-  background:
-    url("/images/sidebar-waves.svg") center / 100% 100% no-repeat,
-    linear-gradient(180deg, var(--sidebar-top) 0%, var(--sidebar-mid) 55%, var(--sidebar-bottom) 100%);
+  background: linear-gradient(#0c0c1b, #171326); 
+  border-right: 1px solid rgba(255, 255, 255, 0.25);
 }
 
 .sidebar__logo {
@@ -350,8 +327,6 @@ ul { list-style: none; }
     padding-top: var(--bar-h);
   }
 
-  .sparkle { width: calc(var(--s) * 1px); height: calc(var(--s) * 1px); }
-
   /* sidebar → top bar */
   .sidebar {
     inset: 0 0 auto 0;
@@ -362,8 +337,9 @@ ul { list-style: none; }
     justify-content: space-between;
     gap: 12px;
     padding: 0 14px 0 20px;
-    background: linear-gradient(90deg, var(--sidebar-top) 0%, var(--sidebar-mid) 60%, var(--sidebar-bottom) 100%);
-    box-shadow: 0 2px 16px rgba(0, 0, 0, 0.35);
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+    background: #171326;
   }
   .sidebar__logo {
     position: static;
@@ -414,4 +390,181 @@ ul { list-style: none; }
     border-width: 1.5px;
   }
   .sidebar__account .avatar { font-size: 15px; }
+}
+
+/* ---------- ปุ่ม ข้อความแจ้งเตือน และกล่องยืนยัน (Feedback.tsx) ---------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 24px;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: 400 16px / 1.2 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, filter 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+.button:hover { background: rgba(255, 255, 255, 0.1); border-color: #fff; }
+.button:active { transform: translateY(1px); }
+.button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.button:disabled { opacity: 0.5; cursor: not-allowed; filter: none; transform: none; }
+.button svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.button--primary { border-color: #ffdd80; background: #ffdd80; color: #381964; font-weight: 600; }
+.button--primary:hover:not(:disabled) { border-color: #fff0b3; background: #fff0b3; }
+.button--danger { border-color: rgba(255, 159, 177, 0.5); background: rgba(255, 159, 177, 0.08); color: #ffc7d1; }
+.button--danger:hover { border-color: #ff9fb1; background: rgba(255, 159, 177, 0.16); }
+.button--quiet { border-color: transparent; background: transparent; color: var(--text-soft); }
+.button--quiet:hover { border-color: rgba(217, 209, 235, 0.2); background: rgba(255, 255, 255, 0.05); }
+.button--small { min-height: 36px; padding: 0 16px; font-size: 14.5px; }
+
+/* toasts (Feedback.tsx) */
+.toasts {
+  position: fixed;
+  z-index: 200;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+/* หน้าสมัครมีแถบปุ่มติดขอบล่าง ยกขึ้นไม่ให้ทับปุ่มส่ง */
+body:has(.form-actions) .toasts { bottom: 112px; }
+.toast {
+  max-width: min(420px, calc(100vw - 48px));
+  padding: 12px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  background: #221f3a;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font: 400 15px / 1.5 var(--font-sans);
+  animation: toast-in 0.3s ease;
+  transition: opacity 0.4s ease, translate 0.4s ease;
+}
+.toast--success { border-color: rgba(134, 227, 181, 0.55); }
+.toast--danger { border-color: rgba(255, 159, 177, 0.6); }
+.toast.is-leaving { opacity: 0; translate: 0 8px; }
+@keyframes toast-in { from { opacity: 0; translate: 0 10px; } }
+
+/* dialogs */
+.dialog {
+  width: 100%;
+  max-width: min(520px, calc(100vw - 32px));
+  margin: auto;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 24px;
+  background: #15132a;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  color: #fff;
+}
+.dialog::backdrop { background: rgba(5, 4, 12, 0.78); }
+.dialog__body { padding: 28px 28px 6px; }
+.dialog__body h2 { font: 600 24px / 1.35 var(--font-sans); }
+.dialog__body p { margin-top: 10px; color: var(--text-soft); font-weight: 300; }
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 20px 28px 26px;
+}
+
+/* ==========================================================================
+   แถบเมนูซ้ายของทุกหน้ายกเว้นหน้าแรก (Rail.tsx)
+   ไอคอนพร้อมชื่อเมนูข้างใต้ จอเล็กเป็นแถบบน
+   ========================================================================== */
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  padding: 28px 10px 20px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.rail .sidebar__logo { position: static; flex: none; width: 34px; }
+
+.rail__nav,
+.rail__foot { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+.rail__foot { gap: 10px; margin-top: auto; }
+
+.rail__link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 66px;
+  padding: 8px 2px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--text-soft);
+  font: 400 13px / 1.3 var(--font-sans);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.rail__link svg {
+  width: 25px;
+  height: 25px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rail__link:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.rail__link[aria-current="page"] { background: #ffdd80; color: #381964; font-weight: 600; }
+.rail__link:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+.rail__avatar { display: block; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; }
+.rail__avatar:hover { outline: 2px solid #ffdd80; outline-offset: 2px; }
+.rail__avatar:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.rail__avatar .avatar { width: 100%; height: 100%; font-size: 18px; }
+
+@media (max-width: 899px) {
+  /* rail → top bar */
+  .rail { flex-direction: row; gap: 8px; padding: 0 12px 0 18px; overflow: visible; }
+  .rail .sidebar__logo { width: 31px; }
+  .rail__nav, .rail__foot { flex-direction: row; gap: 2px; width: auto; }
+  .rail__foot { gap: 8px; margin: 0; }
+  .rail__link { width: auto; min-width: 58px; min-height: 48px; padding: 5px 7px; gap: 2px; border-radius: 12px; font-size: 11.5px; }
+  .rail__link svg { width: 21px; height: 21px; }
+  .rail__foot button { display: none; } /* sign out lives on the profile page on phones */
+  .rail__avatar { width: 38px; height: 38px; }
+  .rail__avatar .avatar { font-size: 15px; }
+}
+
+@media (max-width: 520px) {
+  .rail__link span { /* icons only, names stay for screen readers */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .rail__link { min-width: 46px; min-height: 46px; padding: 8px; }
 }

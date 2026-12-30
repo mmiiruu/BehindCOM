@@ -2,23 +2,15 @@ import { camp } from "@/content";
 
 export function Activity() {
   return (
-    <section className="landing-section landing-activity" id="activity" aria-labelledby="activity-title">
-      <div className="landing-section__head">
-        <div>
-          <p className="landing-eyebrow">กิจกรรมในค่าย</p>
-          <h2 id="activity-title">ในค่าย<span>ทำอะไรบ้าง?</span></h2>
-        </div>
-        <p>ลองสำรวจทั้ง 5 สายกิจกรรมที่เตรียมไว้ให้น้อง&nbsp;ๆ</p>
-      </div>
+    <section className="landing-section" id="activity" aria-labelledby="activity-title">
+      <h2 id="activity-title">ในค่ายทำอะไรบ้าง?</h2>
+      <p className="landing-section__sub">ลองสำรวจทั้ง 5 สายกิจกรรมที่เตรียมไว้ให้น้อง&nbsp;ๆ</p>
       <div className="landing-tracks">
-        {camp.tracks.map((track, index) => (
-          <article className={`landing-track landing-track--${track.id}`} key={track.id}>
-            <div className="landing-track__number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</div>
-            <div className="landing-track__body">
-              <h3>{track.title}</h3>
-              <p className="landing-track__hook">{track.hook}</p>
-              <p className="landing-track__lead">{track.lead}</p>
-            </div>
+        {camp.tracks.map((track) => (
+          <article className="landing-track" key={track.id}>
+            <h3>{track.title}</h3>
+            <p className="landing-track__hook">{track.hook}</p>
+            <p className="landing-track__lead">{track.lead}</p>
           </article>
         ))}
       </div>

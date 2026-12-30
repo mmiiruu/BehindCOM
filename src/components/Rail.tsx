@@ -26,7 +26,7 @@ const Item = ({ icon, label }: { icon: keyof typeof PATHS; label: string }) => (
   </>
 );
 
-/** แถบด้านซ้ายของหน้าภายใน (มือถือเป็นแถบบน) */
+/** แถบเมนูด้านซ้ายของทุกหน้ายกเว้นหน้าแรก (มือถือเป็นแถบบน) */
 export function Rail({ current }: { current: RailPage }) {
   const { ready, user } = useSession();
   const staff = useStaff() || current === "admin";

@@ -81,7 +81,6 @@ export function Profile() {
       <section className="card profile-head" aria-labelledby="profile-name">
         <Avatar user={user} />
         <div className="profile-head__text">
-          <p className="kicker">Profile</p>
           <h1 id="profile-name">{user.name || user.email}</h1>
           <p>{user.email}</p>
           {staff && <span><Link className="chip chip--info" href="/admin">ทีมงาน</Link></span>}

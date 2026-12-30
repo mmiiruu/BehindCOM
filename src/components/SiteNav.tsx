@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSession } from "@/lib/session";
 import { ApplyLink } from "./ApplyLink";
-import { Avatar } from "./Avatar";
 
 const sections = [
   { id: "about", label: "เกี่ยวกับค่าย" },
@@ -63,18 +62,6 @@ export function SiteNav() {
   return (
     <>
       <a className="landing-skip" href="#main">ข้ามไปยังเนื้อหา</a>
-      <aside className="landing-rail" aria-label="ลิงก์ด่วน">
-        <Link className="landing-rail__logo" href="/" aria-label="หลังจอ — หน้าแรก">
-          <Image src="/images/logo.svg" alt="" width={66} height={83} unoptimized />
-        </Link>
-        <Link className="landing-rail__profile" href={account} aria-label={user ? "ไปหน้าโปรไฟล์" : "เข้าสู่ระบบเพื่อดูโปรไฟล์"}>
-          {user ? <Avatar user={user} /> : (
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6" /><path d="M4.5 20c1-3.8 3.8-5.8 7.5-5.8s6.5 2 7.5 5.8" /></svg>
-          )}
-          <span>โปรไฟล์</span>
-        </Link>
-        <span className="landing-rail__side" aria-hidden="true">LHANGJOR · COMSCI</span>
-      </aside>
       <header className={`landing-header${open ? " is-open" : ""}`}>
         <Link className="landing-header__brand" href="/" aria-label="หลังจอ COMSCI — หน้าแรก" onClick={close}>
           <Image src="/images/logo.svg" alt="" width={66} height={83} unoptimized />
