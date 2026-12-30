@@ -1,24 +1,30 @@
 import Image from "next/image";
-import { Fragment } from "react";
 import { camp } from "@/content";
 import { rangeText } from "@/lib/dates";
 import { Activity } from "./Activity";
 import { ApplyLink } from "./ApplyLink";
-import { Phases } from "./Phases";
+import { Faq } from "./Faq";
+import { Location } from "./Location";
 import { Reveal } from "./Reveal";
 import { SiteNav } from "./SiteNav";
-import { Sparkle, Sprite } from "./Sprite";
+
+const instagram = [
+  { label: "Instagram ชุมนุมคอมไซน์", handle: "@ku.comsciclub", url: "https://www.instagram.com/ku.comsciclub/" },
+  { label: "Instagram ค่ายหลังจอ", handle: "@lhangjor.comsci", url: "https://www.instagram.com/lhangjor.comsci/" },
+];
 
 export function Home() {
   return (
-    <div className="site">
-      <Sprite />
+    <div className="site landing">
       <SiteNav />
-      <main>
+      <main id="main">
         <Hero />
         <About />
         <Activity />
         <Timeline />
+        <Faq />
+        <Location />
+        <Contact />
       </main>
       <Footer />
       <Reveal />
@@ -28,117 +34,83 @@ export function Home() {
 
 function Hero() {
   return (
-    <section className="hero" id="top">
-      <div className="hero__deco hero__deco--top" aria-hidden="true">
-        <div className="lines"><i className="lines__long" /><i className="lines__s" /><i /><i /><i /><i className="lines__s" /></div>
-        <p className="hero__tagline">{camp.nameEn}</p>
-      </div>
-      <Sparkle className="sparkle--gold hero__spark-a" />
-      <Sparkle className="sparkle--faint hero__spark-b" />
-
-      <div className="hero__content">
-        <h1 className="hero__logo">
-          <Image src="/images/camp-logo.png" alt="หลังจอ COMSCI CAMP" width={1245} height={465} unoptimized preload />
-        </h1>
-        <p className="hero__subtitle">{camp.tagline} <span className="nowrap">{camp.name}</span></p>
-        <div className="hero__actions">
-          <ApplyLink className="btn btn--primary">
-            Register!
-            <svg className="btn__icon" viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5h10M6.5 1 11 5 6.5 9" /></svg>
-          </ApplyLink>
-          <a className="btn btn--ghost" href="#about">
-            อ่านรายละเอียด
-            <svg className="btn__icon btn__icon--down" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
-          </a>
+    <section className="landing-hero" id="top" aria-labelledby="hero-title">
+      <div className="landing-hero__orbit landing-hero__orbit--one" aria-hidden="true" />
+      <div className="landing-hero__orbit landing-hero__orbit--two" aria-hidden="true" />
+      <div className="landing-hero__inner">
+        <p className="landing-hero__kicker">ค่ายวิทยาการคอมพิวเตอร์ · มหาวิทยาลัยเกษตรศาสตร์</p>
+        <h1 id="hero-title"><Image src="/images/camp-logo.png" alt="หลังจอ COMSCI CAMP" width={1245} height={465} unoptimized preload /></h1>
+        <p className="landing-hero__headline">เปิดโลกการเรียนรู้ ค้นหาตัวตนที่ใช่ไปกับ <strong>หลังจอ COMSCI</strong></p>
+        <p className="landing-hero__desc">{camp.description}</p>
+        <div className="landing-hero__date"><span>วันเข้าค่าย</span><strong>{rangeText(camp.phases.camp, undefined, "–")}</strong></div>
+        <div className="landing-hero__actions">
+          <ApplyLink className="landing-button landing-button--primary">สมัครเข้าค่าย <span aria-hidden="true">↗</span></ApplyLink>
+          <a className="landing-button landing-button--outline" href="#about">รู้จักค่าย <span aria-hidden="true">↓</span></a>
         </div>
       </div>
-
-      <div className="hero__deco hero__deco--bottom" aria-hidden="true">
-        <svg className="slashes" viewBox="0 0 409 38">
-          <path d="M3.3 34.7l34.4-31.4M44 34.7l34.4-31.4M84.7 34.7l34.4-31.4M125.4 34.7l34.4-31.4M166.1 34.7l34.4-31.4M206.8 34.7l34.4-31.4M247.5 34.7l34.4-31.4M288.2 34.7l34.4-31.4M328.9 34.7l34.4-31.4M369.6 34.7l34.4-31.4" />
-        </svg>
-        <div className="lines lines--reverse"><i className="lines__s" /><i /><i /><i /><i className="lines__s" /><i className="lines__long" /></div>
-      </div>
+      <a className="landing-hero__scroll" href="#about">เลื่อนดูรายละเอียด <span aria-hidden="true">↓</span></a>
     </section>
   );
 }
 
 function About() {
   return (
-    <section className="about" id="about" aria-labelledby="about-title">
-      <Sparkle className="sparkle--faint about__spark-a" />
-      <Sparkle className="sparkle--gold about__spark-b" />
-      <div className="about__rule about__rule--top" aria-hidden="true" />
-
-      <div className="about__text">
-        <h2 className="about__title" id="about-title">หลังจอ Com Sci คืออะไร?</h2>
-        <div className="about__body">
-          <p>
-            หลังจอคอมไซน์เป็นค่ายสำหรับน้องๆ มัธยมปลายที่อยากค้นหาตัวเองในสายเทคโนโลยี
-            ไม่ต้องมีพื้นฐานมาก่อน กิจกรรมเข้าใจง่าย สนุก และได้ลงมือทำจริง
-          </p>
-          <p>
-            ใครสงสัยเรื่องการเรียนหรืออาชีพในอนาคต ถามพี่ๆ ได้เลย
-            แถมยังได้เพื่อนใหม่ที่สนใจเรื่องเดียวกันกลับไปด้วย
-          </p>
-        </div>
+    <section className="landing-section landing-about" id="about" aria-labelledby="about-title">
+      <div className="landing-about__copy">
+        <p className="landing-eyebrow">รู้จักค่าย</p>
+        <h2 id="about-title">หลังจอ COMSCI<br /><span>คืออะไร?</span></h2>
+        <p>หลังจอคอมไซน์เป็นค่ายสำหรับน้อง ๆ มัธยมปลายที่อยากค้นหาตัวเองในสายเทคโนโลยี ไม่ต้องมีพื้นฐานมาก่อน กิจกรรมเข้าใจง่าย สนุก และได้ลงมือทำจริง</p>
+        <p>สงสัยเรื่องการเรียนหรืออาชีพในอนาคต ถามพี่ ๆ ได้เลย พร้อมเจอเพื่อนใหม่ที่สนใจเรื่องเดียวกัน</p>
+        <a className="landing-text-link" href="#activity">ดูกิจกรรมในค่าย <span aria-hidden="true">↗</span></a>
       </div>
-
-      <Image className="about__art" src="/images/about-laptop.jpg" alt="" width={1180} height={992} unoptimized aria-hidden="true" />
-
-      <svg className="about__slashes about__slashes--faint" viewBox="0 0 34.5 370.5" aria-hidden="true">
-        <path d="M3.1 3.1l28.3 32.8M3.1 39.93l28.3 32.8M3.1 76.76l28.3 32.8M3.1 113.59l28.3 32.8M3.1 150.42l28.3 32.8M3.1 187.25l28.3 32.8M3.1 224.08l28.3 32.8M3.1 260.91l28.3 32.8M3.1 297.74l28.3 32.8M3.1 334.57l28.3 32.8" />
-      </svg>
-      <svg className="about__slashes" viewBox="0 0 38 409" aria-hidden="true">
-        <path d="M3.5 3.5l31 36M3.5 44.17l31 36M3.5 84.84l31 36M3.5 125.51l31 36M3.5 166.18l31 36M3.5 206.85l31 36M3.5 247.52l31 36M3.5 288.19l31 36M3.5 328.86l31 36M3.5 369.53l31 36" />
-      </svg>
-      <div className="about__rule about__rule--bottom" aria-hidden="true" />
-      <svg className="about__ticks" viewBox="0 0 51 36" aria-hidden="true"><path d="M.5 0v36M49.5 0v36" /></svg>
-      <svg className="about__circuit" viewBox="0 0 345 95" aria-hidden="true">
-        <path d="M0 59.5h104.5l30.5-31h91l28-28h88.5M50 81h81l30-33h81l29.5-30h70M108 92h35l32.5-32.5h89L296 28h45.5" />
-        <circle cx="104.5" cy="59.5" r="3.75" />
-        <circle cx="226" cy="28.5" r="3.75" />
-        <circle cx="131" cy="81" r="3.75" />
-      </svg>
+      <div className="landing-about__visual">
+        <Image src="/images/about-laptop.jpg" alt="ภาพแล็ปท็อปแสดงหน้าต่างเขียนโปรแกรมในธีมหลังจอ" width={1180} height={992} unoptimized />
+      </div>
     </section>
   );
 }
 
 function Timeline() {
-  const phases = Object.values(camp.phases).map((p) => ({ title: p.title, end: p.end, date: rangeText(p, undefined, "-") }));
+  const phases = Object.values(camp.phases);
   return (
-    <section className="timeline" id="schedule" aria-labelledby="timeline-title">
-      <header className="timeline__head">
-        <h2 className="timeline__title" id="timeline-title">กำหนดการ</h2>
-        <p className="timeline__sub" lang="en">Timeline</p>
-      </header>
-      <div className="timeline__body">
-        <svg className="timeline__line" viewBox="0 -20 660 1000" aria-hidden="true">
-          <defs>
-            <linearGradient id="spine-fade" gradientUnits="userSpaceOnUse" x1="0" y1="-7" x2="0" y2="958">
-              <stop offset="0" stopColor="#fff" stopOpacity="0" />
-              <stop offset=".1" stopColor="#fff" stopOpacity=".75" />
-              <stop offset=".11" stopColor="#fff" />
-              <stop offset=".89" stopColor="#fff" />
-              <stop offset=".9" stopColor="#fff" stopOpacity=".72" />
-              <stop offset="1" stopColor="#fff" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <path className="timeline__spine" d="M330 -7V958" />
-          <path className="timeline__wave timeline__wave--dashed" d="M321 33C304.2 53.7 288.8 74.3 282.7 95" />
-          <path className="timeline__wave" d="M283.4 133C300.8 187 380 241 380 295C380 355.7 280 416.3 280 477C280 537.7 380 598.3 380 659C380 719.7 280 780.3 280 841" />
-          <path className="timeline__wave timeline__wave--dashed" d="M280.9 851C284.4 871.7 298.3 892.3 314.6 913" />
-          <g className="timeline__stars">
-            <use href="#sparkle" x="267" y="100" width="26" height="26" />
-            <use href="#sparkle" x="350" y="326" width="34" height="34" />
-            <use href="#sparkle" x="281" y="414" width="28" height="28" />
-            <use href="#sparkle" x="366" y="645" width="28" height="28" />
-            <circle cx="380" cy="295" r="5" />
-            <circle cx="280" cy="477" r="5" />
-            <circle cx="280" cy="841" r="5" />
-          </g>
-        </svg>
-        <Phases phases={phases} />
+    <section className="landing-section landing-timeline" id="schedule" aria-labelledby="schedule-title">
+      <div className="landing-section__head">
+        <div><p className="landing-eyebrow">วันสำคัญของค่าย</p><h2 id="schedule-title">กำหนดการ</h2></div>
+        <p>ตั้งแต่วันเปิดรับสมัครไปจนถึงวันเข้าค่าย</p>
+      </div>
+      <ol className="landing-timeline__list">
+        {phases.map((phase, index) => (
+          <li key={phase.title}>
+            <span className="landing-timeline__number">{String(index + 1).padStart(2, "0")}</span>
+            <h3>{phase.title}</h3>
+            <time dateTime={phase.start}>{rangeText(phase, undefined, "–")}</time>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Contact() {
+  return (
+    <section className="landing-section landing-contact" id="contact" aria-labelledby="contact-title">
+      <div className="landing-contact__intro">
+        <Image className="landing-contact__logo" src="/images/camp-logo.png" alt="" width={1245} height={465} unoptimized />
+        <p className="landing-eyebrow">ช่องทางติดต่อ</p>
+        <h2 id="contact-title">ติดต่อเรา</h2>
+        <p>ติดตามข่าวสารและสอบถามพี่ ๆ ทีมงานค่ายได้ทางช่องทางเหล่านี้</p>
+      </div>
+      <div className="landing-contact__links">
+        {instagram.map((item) => (
+          <a key={item.handle} href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`${item.label} ${item.handle} (เปิดแท็บใหม่)`}>
+            <span className="landing-contact__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle className="landing-contact__dot" cx="17.5" cy="6.5" r="1" /></svg></span>
+            <span><small>{item.label}</small><strong>{item.handle}</strong></span><span aria-hidden="true">↗</span>
+          </a>
+        ))}
+        <a href={camp.openChat.url} target="_blank" rel="noopener noreferrer" aria-label="LINE OpenChat ติดต่อและสอบถาม (เปิดแท็บใหม่)">
+          <span className="landing-contact__icon landing-contact__icon--line" aria-hidden="true">LINE</span>
+          <span><small>LINE OPENCHAT · ติดต่อและสอบถาม</small><strong>{camp.openChat.name}</strong></span><span aria-hidden="true">↗</span>
+        </a>
       </div>
     </section>
   );
@@ -146,29 +118,9 @@ function Timeline() {
 
 function Footer() {
   return (
-    <footer className="footer" id="sponsors">
-      <div className="footer__box">
-        <h2 className="footer__label" lang="en">Organized by</h2>
-        <svg className="footer__logo" viewBox="0 0 1286 1612" role="img" aria-label="โลโก้ชุมนุมนิสิตภาควิชาวิทยาการคอมพิวเตอร์">
-          <path fill="#3fa9f5" d="M793 3 963 173 345 791 696 1142 524 1314 3 793Z" />
-          <path fill="#e6e6e6" d="M1109 302 1280 473 963 790 1286 1113 790 1609 619 1437 942 1113 620 791Z" />
-        </svg>
-        <p className="footer__org">
-          {camp.organizer.map((line, i) => (
-            <Fragment key={line}>{i > 0 && <br />}{line}</Fragment>
-          ))}
-        </p>
-        {camp.sponsors.length > 0 && (
-          <>
-            <h2 className="footer__label footer__label--sponsors" lang="en">Sponsors</h2>
-            <ul className="sponsors">
-              {camp.sponsors.map((s, i) => (
-                <li key={i}><Image src={s.image} alt={s.name} width={242} height={221} unoptimized /></li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
+    <footer className="landing-footer" id="sponsors">
+      <div><p className="landing-eyebrow">จัดโดย</p><p>{camp.organizer.join(" · ")}</p></div>
+      <a href="#top">กลับขึ้นด้านบน <span aria-hidden="true">↑</span></a>
     </footer>
   );
 }

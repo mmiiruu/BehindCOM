@@ -2,137 +2,125 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
-import { camp } from "@/content";
+import { useEffect, useState } from "react";
 import { useSession } from "@/lib/session";
+import { ApplyLink } from "./ApplyLink";
 import { Avatar } from "./Avatar";
 
 const sections = [
-  { id: "top", label: "หน้าแรก" },
   { id: "about", label: "เกี่ยวกับค่าย" },
-  { id: "activity", label: "กิจกรรมในค่าย" },
+  { id: "activity", label: "กิจกรรม" },
   { id: "schedule", label: "กำหนดการ" },
-  { id: "sponsors", label: camp.sponsors.length ? "ผู้จัดและผู้สนับสนุน" : "ผู้จัด" },
+  { id: "faq", label: "FAQ" },
+  { id: "location", label: "สถานที่" },
+  { id: "contact", label: "ติดต่อ" },
 ];
-const LAST = sections.length - 1;
-const number = (i: number) => String(i + 1).padStart(2, "0");
-const element = (i: number) => document.getElementById(sections[i].id)!;
 
-/** ความสูงของแถบบนบนมือถือ (จอใหญ่เป็น 0) */
-const topOffset = () => parseFloat(getComputedStyle(element(0)).scrollMarginTop) || 0;
-
-/** ส่วนที่อยู่ช่วงบนของจอตอนนี้ */
-function sectionAtScroll() {
-  // ล่างสุดของหน้าให้นับเป็นส่วนสุดท้ายเสมอ แม้ส่วนนั้นจะสั้น
-  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) return LAST;
-  const line = topOffset() + innerHeight * 0.35;
-  return Math.max(0, sections.findLastIndex((_, i) => element(i).getBoundingClientRect().top <= line));
+/** ส่วนที่กำลังอ่านอยู่ ใช้ไฮไลต์เมนูให้รู้ว่าอยู่ตรงไหนของหน้า */
+function useActiveSection() {
+  const [active, setActive] = useState("");
+  useEffect(() => {
+    const targets = sections.map((s) => document.getElementById(s.id)).filter((el): el is HTMLElement => !!el);
+    const spy = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) if (entry.isIntersecting) setActive(entry.target.id);
+      },
+      { rootMargin: "-45% 0px -50% 0px" },
+    );
+    targets.forEach((el) => spy.observe(el));
+    const onTop = () => { if (window.scrollY < 200) setActive(""); };
+    window.addEventListener("scroll", onTop, { passive: true });
+    return () => { spy.disconnect(); window.removeEventListener("scroll", onTop); };
+  }, []);
+  return active;
 }
 
-/** แถบด้านซ้ายของหน้าแรก (มือถือเป็นแถบบน) ตัวเลข 01–05 เลื่อนตามตำแหน่งในหน้า */
 export function SiteNav() {
   const { user } = useSession();
-  const [active, setActive] = useState(0);
-  const [atTop, setAtTop] = useState(true);
-  const [flash, setFlash] = useState(false);
-  const shown = useRef(0);
-  /** ระหว่างเลื่อนไปตามที่กด ให้ค้างเลขปลายทางไว้ */
-  const lockUntil = useRef(0);
-  const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const active = useActiveSection();
+  const [open, setOpen] = useState(false);
 
-  function show(i: number, withLabel = true) {
-    if (i === shown.current) return;
-    shown.current = i;
-    setActive(i);
-    if (!withLabel) return;
-    setFlash(true);
-    clearTimeout(flashTimer.current);
-    flashTimer.current = setTimeout(() => setFlash(false), 1600);
-  }
-
+  // เมนูมือถือ: ล็อกการเลื่อนหน้า ปิดด้วย Esc และปิดเองเมื่อขยายจอจนเป็นเมนูแบบเต็ม
   useEffect(() => {
-    const sync = (withLabel: boolean) => {
-      if (Date.now() >= lockUntil.current) show(sectionAtScroll(), withLabel);
-      setAtTop(scrollY < 4);
-    };
-    const onScroll = () => sync(true);
-    const onEnd = () => {
-      lockUntil.current = 0;
-      sync(true);
-    };
-    const first = requestAnimationFrame(() => sync(false));
-    addEventListener("scroll", onScroll, { passive: true });
-    addEventListener("resize", onScroll);
-    addEventListener("scrollend", onEnd);
+    if (!open) return;
+    const root = document.documentElement;
+    root.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const onWide = () => { if (wide.matches) setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    wide.addEventListener("change", onWide);
     return () => {
-      cancelAnimationFrame(first);
-      clearTimeout(flashTimer.current);
-      removeEventListener("scroll", onScroll);
-      removeEventListener("resize", onScroll);
-      removeEventListener("scrollend", onEnd);
+      root.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+      wide.removeEventListener("change", onWide);
     };
-  }, []);
+  }, [open]);
 
-  function goTo(target: number) {
-    const i = Math.max(0, Math.min(LAST, target));
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    show(i);
-    lockUntil.current = Date.now() + (still ? 0 : 1200);
-    element(i).scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
-  }
-
-  /** ลิงก์ยังเป็น #ชื่อส่วน เปิดได้แม้ JS ไม่ทำงาน */
-  const follow = (e: MouseEvent, i: number) => {
-    e.preventDefault();
-    goTo(i);
-  };
-
-  /** ถ้าอ่านส่วนนี้ลงมาไกลแล้วให้กลับไปหัวของส่วนก่อน แล้วค่อยไปส่วนก่อนหน้า */
-  function goPrev() {
-    const deep = element(active).getBoundingClientRect().top - topOffset() < -innerHeight * 0.4;
-    goTo(deep ? active : active - 1);
-  }
+  const close = () => setOpen(false);
+  const account = user ? "/profile" : "/login";
 
   return (
-    <header className="sidebar">
-      <a className="sidebar__logo" href="#top" onClick={(e) => follow(e, 0)} aria-label="Lhangjor — กลับขึ้นด้านบน">
-        <Image src="/images/logo.svg" alt="" width={66} height={83} unoptimized loading="eager" />
-      </a>
-
-      <Link className="sidebar__account" href={user ? "/profile" : "/login"} aria-label={user ? `โปรไฟล์ของ ${user.name || user.email}` : "เข้าสู่ระบบ / สมัครสมาชิก"}>
-        {user ? (
-          <Avatar user={user} />
-        ) : (
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6" /></svg>
-        )}
-      </Link>
-
-      <nav className={`pager${flash ? " is-flash" : ""}`} style={{ "--i": active } as CSSProperties} aria-label="ส่วนต่างๆ ของหน้า">
-        <button className="pager__btn pager__btn--prev" type="button" aria-label="ส่วนก่อนหน้า" disabled={active === 0 && atTop} onClick={goPrev}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14M6 17l6-6 6 6" /></svg>
+    <>
+      <a className="landing-skip" href="#main">ข้ามไปยังเนื้อหา</a>
+      <aside className="landing-rail" aria-label="ลิงก์ด่วน">
+        <Link className="landing-rail__logo" href="/" aria-label="หลังจอ — หน้าแรก">
+          <Image src="/images/logo.svg" alt="" width={66} height={83} unoptimized />
+        </Link>
+        <Link className="landing-rail__profile" href={account} aria-label={user ? "ไปหน้าโปรไฟล์" : "เข้าสู่ระบบเพื่อดูโปรไฟล์"}>
+          {user ? <Avatar user={user} /> : (
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6" /><path d="M4.5 20c1-3.8 3.8-5.8 7.5-5.8s6.5 2 7.5 5.8" /></svg>
+          )}
+          <span>โปรไฟล์</span>
+        </Link>
+        <span className="landing-rail__side" aria-hidden="true">LHANGJOR · COMSCI</span>
+      </aside>
+      <header className={`landing-header${open ? " is-open" : ""}`}>
+        <Link className="landing-header__brand" href="/" aria-label="หลังจอ COMSCI — หน้าแรก" onClick={close}>
+          <Image src="/images/logo.svg" alt="" width={66} height={83} unoptimized />
+          <span>หลังจอ <small>COMSCI CAMP</small></span>
+        </Link>
+        <nav className="landing-header__nav" aria-label="เมนูหลัก">
+          {sections.map((section) => (
+            <a key={section.id} href={`#${section.id}`} aria-current={active === section.id ? "location" : undefined}>{section.label}</a>
+          ))}
+        </nav>
+        <Link className="landing-header__account" href={account}>
+          {user ? "โปรไฟล์" : "เข้าสู่ระบบ"}<span aria-hidden="true"> ↗</span>
+        </Link>
+        <button
+          className="landing-header__toggle"
+          type="button"
+          aria-expanded={open}
+          aria-controls="landing-menu"
+          aria-label={open ? "ปิดเมนู" : "เปิดเมนู"}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span aria-hidden="true" />
         </button>
-        <div className="pager__window">
-          <ol className="pager__list">
-            {sections.map(({ id, label }, i) => (
-              <li key={id}>
-                <a className="pager__num" href={`#${id}`} onClick={(e) => follow(e, i)} aria-current={i === active || undefined}>
-                  <span className="sr-only">{label} </span>{number(i)}
-                </a>
-              </li>
-            ))}
-          </ol>
+        <div className="landing-menu" id="landing-menu" hidden={!open}>
+          <nav aria-label="เมนูมือถือ">
+            <ol>
+              {sections.map((section, index) => (
+                <li key={section.id}>
+                  <a href={`#${section.id}`} onClick={close} aria-current={active === section.id ? "location" : undefined}>
+                    <span className="landing-menu__num" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                    {section.label}
+                    <span className="landing-menu__arrow" aria-hidden="true">→</span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          <div className="landing-menu__actions">
+            <ApplyLink className="landing-button landing-button--primary" onClick={close}>สมัครเข้าค่าย <span aria-hidden="true">↗</span></ApplyLink>
+            <Link className="landing-button landing-button--outline" href={account} onClick={close}>
+              {user ? "โปรไฟล์ของฉัน" : "เข้าสู่ระบบ"}
+            </Link>
+          </div>
         </div>
-        <button className="pager__btn pager__btn--next" type="button" aria-label="ส่วนถัดไป" disabled={active === LAST} onClick={() => goTo(active + 1)}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7l6 6 6-6M5 19.5h14" /></svg>
-        </button>
-        <p className="pager__label" aria-hidden="true"><b>{number(active)}</b>{sections[active].label}</p>
-      </nav>
-
-      <a className={`chevrons${active === LAST ? " is-off" : ""}`} href={`#${sections[Math.min(active + 1, LAST)].id}`} onClick={(e) => follow(e, active + 1)} aria-label="เลื่อนไปส่วนถัดไป">
-        {sections.map(({ id }) => (
-          <svg key={id} viewBox="0 0 80 50" aria-hidden="true"><path d="M7 7 40 40 73 7" /></svg>
-        ))}
-      </a>
-    </header>
+      </header>
+      {open && <div className="landing-menu__backdrop" aria-hidden="true" onClick={close} />}
+    </>
   );
 }
