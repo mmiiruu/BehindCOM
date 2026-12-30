@@ -28,7 +28,7 @@ export default function RegisterPage() {
             <li>เปิดรับสมัคร <b>{rangeText(apply, MONTHS_SHORT)}</b></li>
             <li>ประกาศผล <b>{rangeText(announce, MONTHS_SHORT)}</b></li>
             <li>วันค่าย <b>{rangeText(days, MONTHS_SHORT)}</b></li>
-            <li><b>ไม่มีค่าใช้จ่าย</b></li>
+            <li>ค่าสมัคร <b>599 บาท</b></li>
           </ul>
         </header>
         <RegisterFlow />

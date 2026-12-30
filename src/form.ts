@@ -74,9 +74,9 @@ export const steps: Step[] = [
       { id: "track", label: "แผนการเรียน", type: "select", options: ["วิทย์-คณิต", "วิทย์-คอม", "ศิลป์-คำนวณ", "ศิลป์-ภาษา", "สายอาชีพ", "อื่นๆ"], missing: "เลือกแผนการเรียน" },
       { id: "coding", label: "เคยเขียนโปรแกรมไหม", type: "choice", options: ["ไม่เคย", "เคยลองนิดหน่อย", "เขียนเป็นประจำ"], missing: "เลือกข้อที่ตรงกับน้อง" },
       { id: "guardianName", heading: "ผู้ปกครอง", label: "ชื่อและนามสกุลผู้ปกครอง", column: "ชื่อผู้ปกครอง", type: "text", maxLength: 100, missing: "กรอกชื่อผู้ปกครอง" },
-      { id: "guardianRelation", label: "เกี่ยวข้องเป็น", column: "ความเกี่ยวข้องของผู้ปกครอง", type: "select", half: true, options: ["แม่", "พ่อ", "ปู่ ย่า ตา ยาย", "ลุง ป้า น้า อา", "พี่", "อื่นๆ"], missing: "เลือกความเกี่ยวข้อง" },
+      { id: "guardianRelation", label: "เกี่ยวข้องเป็น", column: "ความเกี่ยวข้องของผู้ปกครอง", type: "select", half: true, options: ["บิดา", "มารดา", "ผู้ปกครอง"], missing: "เลือกความเกี่ยวข้อง" },
       { id: "guardianPhone", label: "เบอร์โทรผู้ปกครอง", type: "tel", half: true, hint: "โทรเฉพาะเรื่องค่ายหรือเหตุฉุกเฉิน", missing: "กรอกเบอร์โทรผู้ปกครอง" },
-      { id: "pp7", heading: "เอกสาร", label: "ปพ.7", column: "ไฟล์ ปพ.7", type: "file", optional: true, hint: "ขนาดไฟล์ไม่เกิน 10 MB", missing: "แนบไฟล์ ปพ.7" },
+      { id: "pp7", heading: "เอกสาร", label: "ปพ.1 หรือ ปพ.7", column: "ไฟล์ ปพ.1 หรือ ปพ.7", type: "file", hint: "ขนาดไฟล์ไม่เกิน 10 MB", missing: "แนบไฟล์ ปพ.7" },
     ],
   },
   {
@@ -90,7 +90,7 @@ export const steps: Step[] = [
       { kind: "image", src: "/challenge/cam-04-dream-lab.jpeg", alt: "ภาพกล้องวงจรปิด CAM 04 ในห้องเซิร์ฟเวอร์ของ Dream Lab มีคนสวมฮู้ดและหน้ากากหลายคนอยู่ระหว่างตู้เซิร์ฟเวอร์", width: 1152, height: 864 },
       { kind: "hint", text: "\"ข้อมูลไม่ได้ซ่อนอยู่แค่ในภาพ แต่ถูกต่อหางไว้ท้ายไฟล์\"\nน้องๆ ลองค้นหารูปภาพที่พวกพี่ให้ ให้ลึกลงไปแล้วน้องๆ จะเจอคำตอบได้จากภาพนี้" },
       { kind: "link", label: "โหลดรูปจาก Google Drive", href: "https://drive.google.com/file/d/1Pq80OobpRW2IkyYgIyy5KvfU3p3hYQgf/view" },
-      { kind: "question", text: "พี่ๆ ต้องการให้น้องๆ ลองกู้คืนรหัสข้อความลับนี้ขึ้นมาให้ได้และเพื่อพิสูจน์ว่าน้องพร้อมจะลงมือไขปริศนาไปด้วยกันและพร้อมที่จะเรียนรู้อะไรใหม่ๆ ไปกับภารกิจในครั้งนี้" },
+      { kind: "question", text: "พี่ๆ ต้องการให้น้องๆ ลองกู้คืนรหัสข้อความลับนี้ขึ้นมาให้ได้และเพื่อพิสูจน์ว่าน้องพร้อมจะลงมือไขปริศนาไปด้วยกันและพร้อมที่จะเรียนรู้อะไรใหม่ๆ ไปกับค่ายในครั้งนี้" },
     ],
     fields: [
       { id: "q1Code", label: "รหัสข้อความลับ", column: "โจทย์ 1 รหัส", type: "text", maxLength: CODE_MAX, missing: "กรอกรหัสข้อความลับ" },
@@ -216,7 +216,7 @@ export type ConsentId = "privacy" | "guardian";
 
 export const consents: { id: ConsentId; text: string; optional?: boolean; /** หัวคอลัมน์ในชีต */ short: string }[] = [
   { id: "privacy", short: "ยินยอม: ใช้ข้อมูล", text: "ข้าพเจ้าได้อ่านและเข้าใจรายละเอียดการเก็บรวบรวม ใช้ และเปิดเผยข้อมูลส่วนบุคคล และยินยอมให้ดำเนินการตามเงื่อนไขที่ระบุไว้ในหนังสือแจ้งข้อมูลด้านล่าง" },
-  { id: "guardian", short: "ผู้ปกครองอนุญาต", text: "ผู้ปกครองรับทราบและอนุญาตให้สมัครแล้ว" },
+  // { id: "guardian", short: "ผู้ปกครองอนุญาต", text: "ผู้ปกครองรับทราบและอนุญาตให้สมัครแล้ว" },
 ];
 
 export const pdpa = {
