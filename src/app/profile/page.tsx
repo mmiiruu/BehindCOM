@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Profile } from "@/components/profile/Profile";
+import { Night } from "@/components/Sky";
 import { Subpage } from "@/components/Subpage";
 import "../pages.css";
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 export default function ProfilePage() {
   return (
     <Subpage current="profile">
-      <main className="page"><Profile /></main>
+      <Night><main className="page"><Profile /></main></Night>
     </Subpage>
   );
 }

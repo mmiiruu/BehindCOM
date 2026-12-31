@@ -1,0 +1,52 @@
+/* ท้องฟ้าหลังเนื้อหา ใช้ร่วมกันหน้าแรกกับหน้าโปรไฟล์ (Sky.tsx) */
+.landing-sky { --edge: max(clamp(24px,4vw,56px), calc((100% - 1240px) / 2 + 56px)); position: relative; z-index: -1; height: 0; pointer-events: none; }
+.landing-sky > svg { position: absolute; height: auto; fill: none; overflow: visible; }
+.landing-sky__star { fill: #b9a5ff; }
+.landing-sky__star.is-gold { fill: #f2daac; }
+.landing-sky__link { stroke: #b9a5ff; stroke-opacity: .6; stroke-width: 2; stroke-dasharray: 5 7; stroke-linecap: round; }
+.landing-sky__ring { stroke: #f2daac; stroke-opacity: .55; stroke-width: 3; }
+.landing-sky__dipper { top: 44px; left: var(--edge); width: 230px; }
+.landing-sky__sparkles { top: 56px; right: var(--edge); width: 140px; }
+.landing-sky__planet { top: 30px; right: var(--edge); width: 270px; }
+.landing-sky__code { top: 452px; left: var(--edge); width: 310px; }
+.landing-sky__comet { top: 46px; right: var(--edge); width: 300px; }
+.landing-clouds { position: absolute; z-index: -1; inset: auto 0 0; height: max(300px, 20vw); pointer-events: none; }
+.landing-clouds__layer { position: absolute; left: -3%; bottom: 0; width: 106%; height: 100%; }
+.landing-clouds__moon { position: absolute; bottom: 150px; left: max(5vw, calc((100% - 1240px) / 2 + 120px)); width: 210px; }
+
+@keyframes landing-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes landing-twinkle { 0% { opacity: .45; } 100% { opacity: 1; } }
+/* ดาวตกค้างให้เห็นเกือบตลอด แล้วพุ่งหายไปและกลับมาใหม่ */
+@keyframes landing-fall { 0% { opacity: 0; transform: translate(80px,-30px); } 10%, 82% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; transform: translate(-160px,60px); } }
+@keyframes landing-cloud { from { transform: translateX(-2%); } to { transform: translateX(2%); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-sky__star { animation: landing-twinkle 3.6s ease-in-out infinite alternate; }
+  .landing-sky g:nth-of-type(even) > .landing-sky__star { animation-duration: 5.2s; animation-delay: -2s; }
+  .landing-sky__planet { animation: landing-float 9s ease-in-out infinite; }
+  .landing-sky__fall { animation: landing-fall 9s ease-in infinite; }
+  .landing-clouds__layer { animation: landing-cloud 26s ease-in-out infinite alternate; }
+  .landing-clouds__layer--mid { animation-duration: 19s; animation-direction: alternate-reverse; }
+  .landing-clouds__layer--front { animation-duration: 32s; }
+}
+@media (max-width: 1023px) {
+  .landing-sky__dipper, .landing-sky__sparkles, .landing-sky__code { display: none; }
+}
+@media (max-width: 700px) {
+  .landing-sky__planet { top: 36px; right: 16px; width: 130px; }
+  .landing-sky__comet { top: 0; right: 20px; width: 130px; }
+  .landing-clouds { height: 330px; }
+  .landing-clouds__moon { right: 20px; bottom: 185px; left: auto; width: 140px; }
+}
+
+/* กรอบท้องฟ้าของหน้าภายใน: ไล่สีเดียวกับหน้าแรก จบที่ทะเลเมฆชิดขอบล่างจอ */
+.night {
+  position: relative; isolation: isolate; overflow: clip; min-height: 100vh; padding-bottom: 230px;
+  background: linear-gradient(#10101b 20%, #14132a 60%, #1c1740);
+}
+.night::before { content: ""; position: absolute; z-index: -2; inset: 0; pointer-events: none; background: url("/images/sky-stars.svg") center top; }
+/* ดวงเล็กกว่าหน้าแรก ให้พ้นขอบล่างของการ์ด */
+.night .landing-clouds__moon { width: 140px; }
+@media (max-width: 899px) {
+  .night { min-height: calc(100vh - var(--bar-h)); }
+}

@@ -7,6 +7,7 @@ import { Faq } from "./Faq";
 import { Location } from "./Location";
 import { Phases } from "./Phases";
 import { SiteNav } from "./SiteNav";
+import { Clouds, Sky } from "./Sky";
 
 const instagram = [
   { label: "Instagram ค่ายหลังจอ", handle: "@lhangjor.comsci", url: "https://www.instagram.com/lhangjor.comsci/" },
@@ -20,9 +21,13 @@ export function Home() {
       <main id="main">
         <Hero />
         <About />
+        <Sky scene="activity" />
         <Activity />
+        <Sky scene="schedule" />
         <Schedule />
+        <Sky scene="faq" />
         <Faq />
+        <Sky scene="location" />
         <Location />
         <Contact />
       </main>
@@ -63,7 +68,7 @@ function About() {
         <p>สงสัยเรื่องการเรียนหรืออาชีพในอนาคต ถามพี่ ๆ ได้เลย พร้อมเจอเพื่อนใหม่ที่สนใจเรื่องเดียวกัน</p>
         <a className="landing-text-link" href="#activity">ดูกิจกรรมในค่าย</a>
       </div>
-      <Image src="/images/about-laptop.jpg" alt="ภาพแล็ปท็อปแสดงหน้าต่างเขียนโปรแกรมในธีมหลังจอ" width={1180} height={992} unoptimized />
+      <Image src="/images/about-laptop-v2.webp" alt="ภาพแล็ปท็อปแสดงหน้าต่างเขียนโปรแกรมในธีมหลังจอ" width={1180} height={992} unoptimized />
     </section>
   );
 }
@@ -108,6 +113,7 @@ function Contact() {
 function Footer() {
   return (
     <footer className="landing-footer" id="sponsors">
+      <Clouds />
       <div className="landing-footer__inner">
         <div className="landing-footer__org">
           <Image src="/images/logo.svg" alt="โลโก้ชุมนุมนิสิตภาควิชาวิทยาการคอมพิวเตอร์" width={26} height={33} unoptimized />

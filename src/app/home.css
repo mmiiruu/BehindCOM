@@ -2,8 +2,15 @@
   --plum: #10101b;
   --yellow: #ffdd80;
   --rule: rgba(217,209,235,.2);
+  position: relative; isolation: isolate; overflow: clip;
   padding: 0;
-  background: var(--plum);
+  /* ใต้ hero ค่อยๆ เปลี่ยนเป็นฟ้าม่วงยามฝันไปจนถึงทะเลเมฆท้ายหน้า */
+  background: linear-gradient(var(--plum) 40%, #14132a 72%, #1c1740);
+}
+.landing::before {
+  content: ""; position: absolute; z-index: -2; inset: 100svh 0 0; pointer-events: none;
+  background: url("/images/sky-stars.svg") center top;
+  mask-image: linear-gradient(transparent, #000 500px);
 }
 .landing a:focus-visible { outline: 3px solid var(--yellow); outline-offset: 4px; }
 .landing-skip { position: fixed; z-index: 100; top: -100px; left: 20px; padding: 10px 18px; border-radius: 12px; background: #fff; color: #25104c; }
@@ -12,23 +19,23 @@
 .landing-header {
   position: fixed; z-index: 50; top: 20px; left: 26px; right: 26px;
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-  min-height: 72px; padding: 8px 12px 8px 26px;
+  min-height: 56px; padding: 4px 8px 4px 24px;
   border: 1px solid rgba(255,255,255,.45); border-radius: 999px;
   background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.06));
   box-shadow: 0 12px 32px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.08);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   backdrop-filter: blur(20px) saturate(160%);
 }
-.landing-header__brand { display: flex; align-items: center; gap: 10px; width: fit-content; font-size: 21px; font-weight: 700; white-space: nowrap; }
-.landing-header__brand img { width: 26px; height: auto; }
+.landing-header__brand { display: flex; align-items: center; gap: 10px; width: fit-content; font-size: 19px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+.landing-header__brand img { width: 23px; height: auto; }
 .landing-header__brand small { display: block; margin-top: -4px; color: #f9da83; font: 600 9px/1 var(--font-mono); letter-spacing: .18em; }
 .landing-header__nav { display: flex; gap: clamp(16px,2.6vw,42px); align-items: center; }
 .landing-header__nav a { position: relative; font-size: 15px; font-weight: 600; white-space: nowrap; text-shadow: 0 1px 4px rgba(0,0,0,.45); transition: color .2s; }
 .landing-header__nav a:hover, .landing-header__nav a[aria-current] { color: var(--yellow); }
-.landing-header__nav a::after { content: ""; position: absolute; left: 50%; right: 50%; bottom: -7px; height: 3px; border-radius: 3px; background: var(--yellow); transition: left .25s, right .25s; }
+.landing-header__nav a::after { content: ""; position: absolute; left: 50%; right: 50%; bottom: -4px; height: 3px; border-radius: 3px; background: var(--yellow); transition: left .25s, right .25s; }
 .landing-header__nav a[aria-current]::after { left: 0; right: 0; }
 .landing-header__account {
-  justify-self: end; padding: 12px 28px; border: 1px solid rgba(255,255,255,.72);
+  justify-self: end; padding: 8px 24px; border: 1px solid rgba(255,255,255,.72);
   border-radius: 999px; background: rgba(255,255,255,.1); color: #fff;
   font-size: 14px; font-weight: 600; white-space: nowrap;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.28);
@@ -94,12 +101,8 @@
 .landing-about p { max-width: 540px; margin-top: 20px; color: var(--text-soft); font-size: clamp(17px,1.4vw,20px); line-height: 1.75; }
 .landing-text-link { display: inline-block; margin-top: 20px; padding: 10px 0; color: var(--yellow); font-size: 18px; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 7px; }
 .landing-text-link:hover { text-decoration-thickness: 2px; }
-/* ขอบภาพจางเข้ากับพื้น ไม่ให้เห็นเป็นกรอบสี่เหลี่ยม */
-.landing-about img {
-  width: 100%; height: auto; mix-blend-mode: screen;
-  mask: linear-gradient(90deg, transparent, #000 12% 88%, transparent), linear-gradient(transparent, #000 12% 88%, transparent);
-  mask-composite: intersect;
-}
+/* พื้นของรูปดำสนิทและดาวจางเป็นวงมาในไฟล์แล้ว screen จึงกลืนกับพื้นหน้าโดยไม่เห็นกรอบ */
+.landing-about img { width: 100%; height: auto; mix-blend-mode: screen; }
 
 /* ---------- กิจกรรม 5 สาย: Center-mode Carousel (Activity.tsx) ---------- */
 .landing-activity__head { display: flex; flex-direction: column; align-items: center; text-align: center; }
@@ -353,7 +356,7 @@
 .landing-dialog__actions .landing-button { min-width: 0; font-size: 16px; }
 
 /* ---------- ติดต่อ ---------- */
-.landing-contact { display: grid; grid-template-columns: minmax(0,.75fr) minmax(0,1.25fr); align-items: start; gap: clamp(32px,6vw,88px); padding-bottom: 110px; }
+.landing-contact { display: grid; grid-template-columns: minmax(0,.75fr) minmax(0,1.25fr); align-items: start; gap: clamp(32px,6vw,88px); padding-bottom: 200px; }
 .landing-contact__links li { border-top: 1px solid var(--rule); }
 .landing-contact__links li:last-child { border-bottom: 1px solid var(--rule); }
 .landing-contact__links a { display: flex; align-items: center; gap: 18px; min-height: 88px; padding: 14px 4px; transition: color .2s; }
@@ -361,7 +364,7 @@
 .landing-contact__links svg { flex: none; width: 30px; height: 30px; fill: none; stroke: var(--yellow); stroke-width: 1.7; stroke-linejoin: round; }
 .landing-contact__links small { display: block; color: var(--text-soft); font-size: 15px; line-height: 1.4; }
 .landing-contact__links strong { display: block; overflow-wrap: anywhere; font-size: 19px; font-weight: 500; line-height: 1.4; }
-.landing-footer { border-top: 1px solid var(--rule); }
+.landing-footer { position: relative; }
 .landing-footer__inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; max-width: 1240px; margin: 0 auto; padding: 30px clamp(24px,4vw,56px); color: var(--text-soft); font-size: 15px; line-height: 1.6; }
 .landing-footer__org { display: flex; align-items: center; gap: 14px; }
 .landing-footer__org img { flex: none; width: 26px; height: auto; }
@@ -426,8 +429,6 @@
 
 @keyframes landing-rise { from { opacity: 0; transform: translateY(22px); } }
 @keyframes landing-reveal { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
-@keyframes landing-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-@keyframes landing-twinkle { 0% { opacity: .45; } 100% { opacity: 1; } }
 @keyframes landing-orbit-drift { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(16px, -22px) scale(1.04); } }
 @keyframes landing-orbit-tilt { 0%, 100% { transform: rotate(-28deg) scaleY(.45) translateY(0); } 50% { transform: rotate(-24deg) scaleY(.48) translateY(-18px); } }
 
@@ -468,7 +469,7 @@
 
 /* แท็บเล็ตและมือถือ: เมนูย่อเป็นปุ่มแฮมเบอร์เกอร์ กดแล้วกางเป็นแผงใต้แถบบน */
 @media (max-width: 1023px) {
-  .landing-header { grid-template-columns: 1fr auto; gap: 12px; padding: 8px 8px 8px 22px; }
+  .landing-header { grid-template-columns: 1fr auto; gap: 12px; padding: 4px 4px 4px 22px; }
   .landing-header__nav, .landing-header__account { display: none; }
   .landing-header__toggle {
     position: relative; display: grid; place-items: center; width: 48px; height: 48px;
@@ -514,7 +515,7 @@
 }
 @media (max-width: 899px) {
   .landing { padding: 0; }
-  .landing-header { top: 12px; left: 12px; right: 12px; min-height: 64px; padding: 7px 7px 7px 18px; }
+  .landing-header { top: 12px; left: 12px; right: 12px; min-height: 56px; padding: 4px 4px 4px 18px; }
   .landing-header__brand { font-size: 18px; }
   .landing-header__brand img { width: 24px; }
   .landing-hero { padding-top: 120px; }
@@ -551,7 +552,7 @@
   .landing-travel { margin-top: 48px; }
   .landing-travel__list { grid-template-columns: minmax(0,1fr); }
   .landing-travel__item { min-height: 72px; }
-  .landing-contact { padding-bottom: 72px; }
+  .landing-contact { padding-bottom: 190px; }
   .landing-footer__inner { align-items: flex-start; flex-direction: column; gap: 8px; padding: 26px 20px calc(26px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 600px) {
