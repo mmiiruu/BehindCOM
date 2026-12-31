@@ -25,7 +25,7 @@ export function when(at = "") {
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
 export const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
 
-export const fullName = (a: ApplicantRecord) => [a.values.firstName, a.values.lastName].filter(Boolean).join(" ") || "ไม่ได้ระบุชื่อ";
+export const fullName = (a: ApplicantRecord) => [`${a.values.prefix ?? ""}${a.values.firstName ?? ""}`, a.values.lastName].filter(Boolean).join(" ") || "ไม่ได้ระบุชื่อ";
 
 const TONES: Record<ApplicationStatus, string> = { pending: "muted", reviewing: "info", accepted: "success", waitlist: "warn", rejected: "danger" };
 const ANSWERS: Record<Confirmation, string> = { "": "รอยืนยันสิทธิ์", confirmed: "ยืนยันแล้ว", declined: "สละสิทธิ์", expired: "เลยกำหนด" };

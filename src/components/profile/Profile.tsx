@@ -229,7 +229,7 @@ function Summary({ status, values }: { status: ApplyStatus; values?: Values }) {
   const rows: [string, ReactNode][] = [
     ...(values
       ? ([
-          ["ชื่อ-นามสกุล", [v.firstName, v.lastName].filter(Boolean).join(" ")],
+          ["ชื่อ-นามสกุล", [`${v.prefix ?? ""}${v.firstName ?? ""}`, v.lastName].filter(Boolean).join(" ")],
           ["ชื่อเล่น", v.nickname],
           ["ชั้นเรียน", v.grade],
           ["โรงเรียน", [v.school, v.province].filter(Boolean).join(" · ")],

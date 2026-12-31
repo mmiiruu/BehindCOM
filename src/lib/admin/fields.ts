@@ -8,7 +8,7 @@ export const provinceOptions = allFields.find((f) => f.id === "province")?.optio
 
 export const columnOf = (f: Field) => f.column ?? f.label;
 
-const SUMMARY_IDS = ["firstName", "lastName", "nickname", "phone", "birthdate", "school", "province", "grade", "track", "guardianPhone"];
+const SUMMARY_IDS = ["prefix", "firstName", "lastName", "nickname", "phone", "birthdate", "school", "province", "grade", "track", "guardianPhone"];
 export const summaryFields = answerFields.filter((f) => SUMMARY_IDS.includes(f.id) && !f.sensitive);
 
 export function toStored(f: Field, value: string) {

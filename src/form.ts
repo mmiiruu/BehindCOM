@@ -62,7 +62,8 @@ export const steps: Step[] = [
     intro: "ใช้ชื่อจริงตามบัตรประชาชน ข้ามไปดูโจทย์ก่อนแล้วค่อยกลับมากรอกก็ได้",
     personal: true,
     fields: [
-      { id: "firstName", heading: "ตัวน้อง", label: "ชื่อจริง", type: "text", half: true, autoComplete: "given-name", maxLength: 60, missing: "กรอกชื่อจริง" },
+      { id: "prefix", heading: "ตัวน้อง", label: "คำนำหน้า", type: "choice", options: ["เด็กชาย", "เด็กหญิง", "นาย", "นางสาว"], missing: "เลือกคำนำหน้า" },
+      { id: "firstName", label: "ชื่อจริง", type: "text", half: true, autoComplete: "given-name", maxLength: 60, missing: "กรอกชื่อจริง" },
       { id: "lastName", label: "นามสกุล", type: "text", half: true, autoComplete: "family-name", maxLength: 60, missing: "กรอกนามสกุล" },
       { id: "nickname", label: "ชื่อเล่น", type: "text", half: true, autoComplete: "nickname", maxLength: 30, missing: "กรอกชื่อเล่น" },
       { id: "phone", label: "เบอร์โทร", type: "tel", half: true, autoComplete: "tel-national", hint: "ตัวเลข 10 หลัก", missing: "กรอกเบอร์โทร" },
