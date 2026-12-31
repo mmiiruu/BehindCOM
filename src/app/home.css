@@ -101,11 +101,148 @@
   mask-composite: intersect;
 }
 
-.landing-tracks { margin-top: 44px; border-bottom: 1px solid var(--rule); }
-.landing-track { display: grid; grid-template-columns: 220px minmax(0,1fr) minmax(0,1.35fr); gap: 12px 40px; padding: 34px 0; border-top: 1px solid var(--rule); }
-.landing-track h3 { color: var(--yellow); font-size: 27px; font-weight: 700; line-height: 1.25; }
-.landing-track__hook { font-size: 19px; font-weight: 500; line-height: 1.55; text-wrap: balance; }
-.landing-track__lead { color: var(--text-soft); font-size: 16px; line-height: 1.75; }
+/* ---------- กิจกรรม 5 สาย: Center-mode Carousel (Activity.tsx) ---------- */
+.landing-activity__head { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.landing-activity__badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  margin-bottom: 14px; padding: 6px 16px;
+  border: 1px solid rgba(185,165,255,.35); border-radius: 999px;
+  background: rgba(185,165,255,.08);
+  color: var(--text-soft); font-size: 13px; font-weight: 500;
+  backdrop-filter: blur(8px);
+}
+.landing-activity__head .landing-section__sub { max-width: 520px; }
+
+.landing-carousel {
+  --card: min(540px, 78vw);
+  --shift: 74%;
+  position: relative;
+  margin-top: 28px;
+  overflow-x: clip;
+  touch-action: pan-y;
+}
+/* ทุกใบซ้อนช่องเดียวกัน ชิดบน ใบที่เปิดรายละเอียดจึงยืดลงใบเดียว แล้วเลื่อนออกข้างด้วย transform */
+.landing-carousel__stage {
+  display: grid; justify-content: center; align-items: start;
+  grid-template-columns: var(--card);
+  padding: 24px 0 44px;
+  mask-image: linear-gradient(90deg, transparent, #000 9% 91%, transparent);
+}
+.landing-track {
+  --accent: #9b6bff;
+  grid-area: 1 / 1;
+  position: relative;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse 85% 55% at 50% -10%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 65%),
+    linear-gradient(180deg, #161226 0%, #090810 100%);
+  user-select: none;
+  transition:
+    transform .6s cubic-bezier(.22,.9,.24,1), filter .5s ease, opacity .5s ease,
+    border-color .4s ease, box-shadow .5s ease;
+}
+.landing-track.is-ghost { visibility: hidden; pointer-events: none; }
+.landing-track.is-ghost .landing-track__detail { grid-template-rows: 1fr; }
+.landing-track.is-center {
+  z-index: 3;
+  border-color: color-mix(in srgb, var(--accent) 60%, rgba(255,255,255,.25));
+  box-shadow: 0 20px 40px rgba(0,0,0,.45), 0 0 34px color-mix(in srgb, var(--accent) 22%, transparent), inset 0 1px 0 rgba(255,255,255,.2);
+}
+.landing-track.is-prev, .landing-track.is-next { z-index: 2; opacity: .5; filter: blur(5px); cursor: pointer; }
+.landing-track.is-prev { transform: translateX(calc(var(--shift) * -1)) scale(.8); }
+.landing-track.is-next { transform: translateX(var(--shift)) scale(.8); }
+.landing-track.is-far-prev, .landing-track.is-far-next { z-index: 1; opacity: 0; filter: blur(9px); pointer-events: none; }
+.landing-track.is-far-prev { transform: translateX(-120%) scale(.64); }
+.landing-track.is-far-next { transform: translateX(120%) scale(.64); }
+
+.landing-carousel__btn {
+  position: absolute; z-index: 4; top: 240px; /* ตรึงไว้ ไม่ขยับตามความสูงตอนเปิดรายละเอียด */
+  display: grid; place-items: center;
+  width: 52px; height: 52px; margin-top: -26px;
+  border: 1px solid rgba(255,255,255,.35); border-radius: 50%;
+  background: rgba(16,16,27,.82); color: #fff;
+  cursor: pointer;
+  transition: background .2s, color .2s, transform .2s cubic-bezier(.2,.8,.2,1);
+}
+.landing-carousel__btn--prev { left: calc(50% - var(--card) / 2 - 26px); }
+.landing-carousel__btn--next { right: calc(50% - var(--card) / 2 - 26px); }
+.landing-carousel__btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.landing-carousel__btn:active { transform: scale(.92); }
+.landing-carousel__btn:focus-visible, .landing-carousel__dot:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+
+.landing-carousel__dots { display: flex; justify-content: center; }
+.landing-carousel__dot { display: grid; place-items: center; min-width: 28px; height: 32px; padding: 0 5px; border: 0; border-radius: 999px; background: none; cursor: pointer; }
+.landing-carousel__dot::before { content: ""; width: 9px; height: 9px; border-radius: 999px; background: rgba(255,255,255,.35); transition: width .35s cubic-bezier(.2,.8,.2,1), background .25s; }
+.landing-carousel__dot.is-active::before { width: 30px; background: var(--yellow); }
+
+.landing-track--ai { --accent: #5b8cff; }
+.landing-track--web { --accent: #4ad88a; }
+.landing-track--game { --accent: #f06e8d; }
+.landing-track--iot { --accent: #f3bf54; }
+.landing-track--cyber { --accent: #9b6bff; }
+
+.landing-track__visual {
+  position: relative; display: grid; place-items: center;
+  flex: 1; min-height: 258px; padding: 28px 24px 10px;
+  overflow: hidden;
+}
+.landing-track__glow {
+  position: absolute; width: 190px; height: 190px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 52%, transparent), transparent 70%);
+  filter: blur(22px);
+  opacity: .72;
+  transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .35s ease;
+}
+.landing-track__ring {
+  position: absolute; width: 236px; height: 236px; border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, rgba(255,255,255,.2));
+  opacity: .55;
+  transition: transform .6s cubic-bezier(.2,.8,.2,1), opacity .35s ease;
+}
+.landing-track__img {
+  position: relative; z-index: 1;
+  width: 212px; height: 212px; object-fit: contain;
+  filter: drop-shadow(0 16px 26px rgba(0,0,0,.5));
+  transition: transform .4s cubic-bezier(.2,.8,.2,1);
+}
+.landing-track__decor { position: absolute; inset: 0; width: 100%; height: 100%; color: color-mix(in srgb, var(--accent) 70%, #fff); }
+
+.landing-track__body {
+  position: relative; z-index: 1;
+  padding: 12px 32px 22px; text-align: center;
+  background: linear-gradient(180deg, transparent, rgba(9,8,16,.88) 26%, #090810 100%);
+}
+/* ลำดับการอ่าน: ชื่อสาย > hook > ป้ายสรุป > ย่อหน้าเต็ม (เปิดเองเมื่ออยู่กลาง) */
+.landing-track h3 { color: #fff; font-size: 38px; font-weight: 700; line-height: 1.15; }
+.landing-track__hook { display: grid; align-content: center; min-height: 3em; max-width: 420px; margin: 10px auto 0; color: color-mix(in srgb, var(--accent) 50%, #fff); font-size: 19px; font-weight: 500; line-height: 1.5; text-wrap: balance; }
+.landing-track__points { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 20px 0 0; padding: 0; list-style: none; }
+.landing-track__points li {
+  padding: 6px 14px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: #fff; font-size: 14.5px; line-height: 1.5;
+}
+/* กางความสูงก่อน แล้วตัวหนังสือค่อยๆ ลอยขึ้นมา ตอนปิดตัวหนังสือจางก่อน */
+.landing-track__detail { display: grid; margin-top: 14px; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .5s cubic-bezier(.4,0,.2,1), visibility 0s .5s; }
+.landing-track.is-center .landing-track__detail { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .55s cubic-bezier(.4,0,.2,1), visibility 0s; }
+.landing-track__lead {
+  min-height: 0; overflow: hidden;
+  color: var(--text-soft); font-size: 16px; line-height: 1.7; text-wrap: balance;
+  opacity: 0; transform: translateY(10px);
+  transition: opacity .2s ease, transform .3s ease;
+}
+.landing-track.is-center .landing-track__lead { opacity: 1; transform: none; transition: opacity .6s ease .25s, transform .6s cubic-bezier(.2,.8,.2,1) .25s; }
+
+@media (hover: hover) {
+  .landing-track.is-prev:hover, .landing-track.is-next:hover { opacity: .75; filter: blur(3px); }
+  .landing-track.is-center:hover .landing-track__img { transform: translateY(-6px) scale(1.05); }
+  .landing-track.is-center:hover .landing-track__glow { transform: scale(1.22); opacity: .95; }
+  .landing-track.is-center:hover .landing-track__ring { transform: rotate(24deg) scale(1.08); opacity: .85; }
+  .landing-carousel__btn:hover { background: var(--yellow); color: #25104c; }
+}
 
 /* กำหนดการ: ลูกศรเส้นหนาต่อกันห้าช่วง หมุดไอคอนสลับบนล่าง (Phases.tsx) */
 .landing-phases {
@@ -237,7 +374,8 @@
     .landing-section > h2,
     .landing-section > .landing-section__sub,
     .landing-about > div,
-    .landing-track,
+    .landing-activity__head,
+    .landing-carousel,
     .landing-location__grid,
     .landing-travel,
     .landing-contact > div,
@@ -271,11 +409,6 @@
   .landing-button { transition: transform .2s cubic-bezier(.2,.8,.2,1), background .2s, border-color .2s, box-shadow .25s; }
   .landing-button--primary:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(255,221,128,.28); }
   .landing-button--outline:hover { transform: translateY(-2px); }
-
-  .landing-track { transition: background-color .25s ease, padding-left .25s ease; }
-  .landing-track h3 { transition: transform .25s cubic-bezier(.2,.8,.2,1); }
-  .landing-track:hover { background-color: rgba(255,255,255,.025); }
-  .landing-track:hover h3 { transform: translateX(6px); }
 
   .landing-travel__item { transition: color .2s, transform .2s cubic-bezier(.2,.8,.2,1); }
   .landing-travel__icon { transition: transform .25s cubic-bezier(.2,.8,.2,1); }
@@ -311,8 +444,6 @@
   .landing-header { grid-template-columns: auto 1fr auto; gap: 20px; }
   .landing-header__nav { justify-content: center; gap: 18px; }
   .landing-header__nav a { font-size: 13px; }
-  .landing-track { grid-template-columns: 200px minmax(0,1fr); }
-  .landing-track__lead { grid-column: 2; }
   /* จอแคบ: ลูกศรชี้ลง หมุดหันเข้าหาเส้น */
   .landing-phases { --pin: 76px; --node: 40px; --thick: 24px; grid-template-columns: minmax(0,1fr); margin-top: 32px; padding-bottom: 46px; }
   .landing-phases li { grid-template: 112px / var(--node) minmax(0,1fr); align-items: center; gap: 28px; }
@@ -396,15 +527,25 @@
   .landing-section { padding: 52px 20px; }
   .landing-section__sub { font-size: 17px; }
   .landing-about { grid-template-columns: minmax(0,1fr); gap: 20px; }
-  .landing-tracks, .landing-phases, .landing-location__grid { margin-top: 28px; }
+  .landing-phases, .landing-location__grid { margin-top: 28px; }
   .landing-hero__kicker { font-size: 14px; }
   .landing-hero__desc { font-size: 16px; }
   .landing-hero__date { font-size: 17px; }
   .landing-hero__actions { flex-direction: column; gap: 12px; max-width: 340px; margin: 26px auto 0; }
-  .landing-track { grid-template-columns: minmax(0,1fr); gap: 8px; padding: 26px 0; }
-  .landing-track h3 { font-size: 24px; }
-  .landing-track__hook { font-size: 18px; }
-  .landing-track__lead { grid-column: auto; }
+  .landing-carousel { --shift: 87%; margin: 8px -20px 0; }
+  .landing-carousel__stage { mask-image: none; }
+  /* ปุ่มอยู่ระดับรูป ไม่บังข้อความ */
+  .landing-carousel__btn { top: 132px; width: 44px; height: 44px; margin-top: -22px; }
+  .landing-carousel__btn--prev { left: calc(50% - var(--card) / 2 - 22px); }
+  .landing-carousel__btn--next { right: calc(50% - var(--card) / 2 - 22px); }
+  .landing-track__visual { flex: none; height: 216px; min-height: 0; }
+  .landing-track__body { flex: 1; padding: 10px 20px 16px; }
+  .landing-track__img { width: 176px; height: 176px; }
+  .landing-track__ring { width: 196px; height: 196px; }
+  .landing-track h3 { font-size: 30px; }
+  .landing-track__hook { min-height: 4.5em; font-size: 17px; }
+  .landing-track__points { gap: 7px; margin-top: 16px; }
+  .landing-track__points li { padding: 5px 12px; font-size: 14px; }
   .landing-faq__item p { padding-right: 4px; font-size: 16px; }
   .landing-location__map { min-height: 300px; }
   .landing-travel { margin-top: 48px; }
