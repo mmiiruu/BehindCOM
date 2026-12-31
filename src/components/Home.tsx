@@ -9,8 +9,8 @@ import { Phases } from "./Phases";
 import { SiteNav } from "./SiteNav";
 
 const instagram = [
-  { label: "Instagram ชุมนุมคอมไซน์", handle: "@ku.comsciclub", url: "https://www.instagram.com/ku.comsciclub/" },
   { label: "Instagram ค่ายหลังจอ", handle: "@lhangjor.comsci", url: "https://www.instagram.com/lhangjor.comsci/" },
+  { label: "Instagram ชุมนุมคอมไซน์", handle: "@ku.comsciclub", url: "https://www.instagram.com/ku.comsciclub/" },
 ];
 
 export function Home() {

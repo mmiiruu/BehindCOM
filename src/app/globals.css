@@ -25,8 +25,8 @@
   --bg-page: #000;
 
   /* fonts */
-  --font-sans: var(--font-kanit), system-ui, sans-serif;
-  --font-round: var(--font-prompt), var(--font-kanit), system-ui, sans-serif;
+  --font-sans: var(--font-ibm-plex-thai-looped), system-ui, sans-serif;
+  --font-round: var(--font-ibm-plex-thai-looped), system-ui, sans-serif;
   --font-mono: var(--font-plex), ui-monospace, monospace;
 
   --sidebar-w: 104px;
@@ -52,6 +52,7 @@ html {
 body {
   color: #fff;
   font-family: var(--font-sans);
+  font-size-adjust: 0.46;
   background: var(--bg-page);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
