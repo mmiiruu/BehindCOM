@@ -109,7 +109,10 @@ function Footer() {
   return (
     <footer className="landing-footer" id="sponsors">
       <div className="landing-footer__inner">
-        <p>จัดโดย {camp.organizer.join(" · ")}</p>
+        <div className="landing-footer__org">
+          <Image src="/images/logo.svg" alt="โลโก้ชุมนุมนิสิตภาควิชาวิทยาการคอมพิวเตอร์" width={26} height={33} unoptimized />
+          <p>จัดโดย {camp.organizer.join(" · ")}</p>
+        </div>
         <a href="#top">กลับขึ้นด้านบน</a>
       </div>
     </footer>
