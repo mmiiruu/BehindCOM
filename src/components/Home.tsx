@@ -77,7 +77,6 @@ function Schedule() {
   return (
     <section className="landing-section" id="schedule" aria-labelledby="schedule-title">
       <h2 id="schedule-title">กำหนดการ</h2>
-      <p className="landing-section__sub">ตั้งแต่วันเปิดรับสมัครไปจนถึงวันเข้าค่าย</p>
       <Phases />
     </section>
   );
