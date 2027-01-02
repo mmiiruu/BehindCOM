@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type CSSProperties } from "react";
 import { toast } from "@/components/Feedback";
 import { Notice } from "@/components/Notice";
-import { CONSENT_TITLE, consents, isVisible, pdpa, problems, steps } from "@/form";
+import { CONSENT_TITLE, consents, isVisible, pdpa, problems, steps, terms } from "@/form";
 import { ApplyError, getAnswers, getStatus, sendApplication, uploadFile } from "@/lib/applicant";
 import type { ApplyRules } from "@/lib/apply";
 import { dayText, stampText } from "@/lib/dates";
 import { loadSession, loginUrl, takeNext } from "@/lib/session";
 import { Blocks } from "./Blocks";
-import { PdpaDialog, ReviewDialog } from "./ApplyDialogs";
+import { PdpaDialog, ReviewDialog, TermsDialog } from "./ApplyDialogs";
 import { clearDraft, getDraft, serverDraft, setDraft, subscribe, unsent, type Draft } from "./draft";
 import { FieldInput } from "./FieldInput";
 import { readDocument, shrinkPhoto } from "./photo";
@@ -64,7 +64,7 @@ export function RegisterFlow() {
   const [sending, setSending] = useState(false);
   const current = useSyncExternalStore(watchHash, stepInUrl, () => 0);
   const [round, setRound] = useState(0);
-  const [dialog, setDialog] = useState<"pdpa" | "review" | null>(null);
+  const [dialog, setDialog] = useState<"privacy" | "terms" | "review" | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const nav = useRef<HTMLElement>(null);
   /** หน้าที่เลื่อนไปให้แล้ว และช่องที่ต้องโฟกัสหลังเปลี่ยนหน้า */
@@ -219,6 +219,11 @@ export function RegisterFlow() {
     else setState({ text: `บันทึกร่างในเครื่องนี้แล้ว ${clock()} น.`, bad: false });
   };
   const touch = (id: string) => touched[id] || setTouched((t) => ({ ...t, [id]: true }));
+
+  const accept = (id: "privacy" | "terms") => {
+    touch(id);
+    edit(id, { consents: { ...getDraft().consents, [id]: true } });
+  };
 
   const saveDraft = () => {
     if (setDraft({})) toast("บันทึกร่างไว้ในเครื่องนี้แล้ว", "success");
@@ -391,7 +396,7 @@ export function RegisterFlow() {
                 </Section>
               ))}
 
-              <Section index={LAST} hidden={current !== LAST} title={CONSENT_TITLE} intro="อ่านรายละเอียดการใช้ข้อมูล แล้วยืนยันให้ครบก่อนส่งใบสมัคร">
+              <Section index={LAST} hidden={current !== LAST} title={CONSENT_TITLE} intro="อ่านรายละเอียดการใช้ข้อมูลและข้อตกลงการใช้งาน แล้วยืนยันให้ครบก่อนส่งใบสมัคร">
                 <div className="form-grid">
                   {consents.map((c) => (
                     <div key={c.id} className={`field field--l${errorOf(c.id) ? " has-error" : ""}`}>
@@ -410,10 +415,10 @@ export function RegisterFlow() {
                         />
                         <span>{c.text}{c.optional ? <span className="optional"> (ไม่บังคับ)</span> : <span className="req" aria-hidden="true">*</span>}</span>
                       </label>
-                      {c.id === "privacy" && (
-                        <button className="pdpa-open" type="button" aria-haspopup="dialog" onClick={() => setDialog("pdpa")}>
+                      {(c.id === "privacy" || c.id === "terms") && (
+                        <button className="pdpa-open" type="button" aria-haspopup="dialog" onClick={() => setDialog(c.id as "privacy" | "terms")}>
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 15.5h6" /></svg>
-                          อ่าน{pdpa.title}
+                          อ่าน{c.id === "terms" ? terms.title : pdpa.title}
                         </button>
                       )}
                       <p className="field__error" id={`${c.id}-error`}>{errorOf(c.id)}</p>
@@ -440,15 +445,8 @@ export function RegisterFlow() {
         </div>
       )}
 
-      {dialog === "pdpa" && (
-        <PdpaDialog
-          onClose={() => setDialog(null)}
-          onAccept={() => {
-            touch("privacy");
-            edit("privacy", { consents: { ...getDraft().consents, privacy: true } });
-          }}
-        />
-      )}
+      {dialog === "privacy" && <PdpaDialog onClose={() => setDialog(null)} onAccept={() => accept("privacy")} />}
+      {dialog === "terms" && <TermsDialog onClose={() => setDialog(null)} onAccept={() => accept("terms")} />}
       {dialog === "review" && (
         <ReviewDialog
           email={draft.email}

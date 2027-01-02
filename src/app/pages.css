@@ -592,6 +592,8 @@ select.input option { background: #15132a; }
 .sheet__body:focus-visible { outline: 2px solid var(--lilac); outline-offset: -2px; }
 .sheet__body > p { line-height: 1.8; }
 .sheet__body > p + p { margin-top: 18px; }
+.sheet__section { margin-top: 20px; line-height: 1.8; }
+.sheet__section h3 { color: #fff; font: 500 17px / 1.5 var(--font-sans); }
 .dialog--sheet .dialog__actions { padding: 16px 28px 20px; border-top: 1px solid var(--line); }
 
 .review { padding-top: 22px; }

@@ -33,7 +33,7 @@ function BlockView({ block: b }: { block: Block }) {
     }
     case "criteria":
       return (
-        <section className="blocks__criteria" lang="en">
+        <section className="blocks__criteria">
           <h3>{b.title}</h3>
           <dl>{b.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         </section>

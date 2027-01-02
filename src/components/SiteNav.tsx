@@ -65,7 +65,7 @@ export function SiteNav() {
       <header className={`landing-header${open ? " is-open" : ""}`}>
         <Link className="landing-header__brand" href="/" aria-label="หลังจอ COMSCI — หน้าแรก" onClick={close}>
           <Image src="/images/logo.svg" alt="" width={66} height={83} unoptimized />
-          <span>หลังจอ <small>COMSCI CAMP</small></span>
+          <span>หลังจอ <small>COMSCI</small></span>
         </Link>
         <nav className="landing-header__nav" aria-label="เมนูหลัก">
           {sections.map((section) => (

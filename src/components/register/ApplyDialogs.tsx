@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { display, isVisible, pdpa, steps, type Values } from "@/form";
+import { display, isVisible, pdpa, steps, terms, type Values } from "@/form";
 
 type SheetProps = { id: string; title: string; cancel: string; ok: string; onClose: () => void; onOk: () => void; children: ReactNode };
 
@@ -48,6 +48,20 @@ export function PdpaDialog({ onClose, onAccept }: { onClose: () => void; onAccep
   return (
     <Sheet id="pdpa-title" title={pdpa.title} cancel="ปิดหน้าต่าง" ok="รับทราบและยอมรับ" onClose={onClose} onOk={onAccept}>
       {pdpa.paragraphs.map((p) => <p key={p}>{p}</p>)}
+    </Sheet>
+  );
+}
+
+export function TermsDialog({ onClose, onAccept }: { onClose: () => void; onAccept: () => void }) {
+  return (
+    <Sheet id="terms-title" title={terms.title} cancel="ปิดหน้าต่าง" ok="รับทราบและยอมรับ" onClose={onClose} onOk={onAccept}>
+      <p>แก้ไขล่าสุด {terms.updated}</p>
+      {terms.sections.map(([heading, text], i) => (
+        <section className="sheet__section" key={heading}>
+          <h3>{i + 1}. {heading}</h3>
+          <p>{text}</p>
+        </section>
+      ))}
     </Sheet>
   );
 }
